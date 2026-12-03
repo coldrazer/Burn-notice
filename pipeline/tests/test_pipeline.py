@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from burn import doctor, scout
+from burn.config import ConfigError, Settings, check_data_dir, read_dotenv
+from burn.extract import extract_series
+from burn.guard import is_forbidden
+from burn.ingest import ingest
+from burn.roles import best_assignment, infer_roles
+
+from .synth import ALPHA, BRAVO, build_data_dir, game_state, write_feed
+
+
+def _settings(tmp_path: Path, data: Path) -> Settings:
+    return Settings(data_dir=data, out_dir=tmp_path / "out", our_team_id="100")
+
+
+def _quiet(_: str) -> None:
+    return None
+
+
+def test_extract_uses_last_full_state_with_games(tmp_path: Path) -> None:
+    data = build_data_dir(tmp_path / "data")
+    series = extract_series(data / "lol" / "events_9001_grid.jsonl.zst", "9001")
+    assert [g["number"] for g in series["games"]] == [1, 2]
+    assert all(len(g["draft"]) == 20 for g in series["games"])
+    assert series["best_of"] == 3
+    assert series["games"][0]["teams"][0]["players"][0]["name"] == "Atop"
+
+
+def test_extract_prefers_session_with_more_finished_games(tmp_path: Path) -> None:
+    g1 = game_state(1, "g-1", ALPHA, BRAVO, ALPHA[0], ALPHA[0], 1)
+    g2 = game_state(2, "g-2", BRAVO, ALPHA, ALPHA[0], BRAVO[0], 21)
+    stub = game_state(1, "g-x", ALPHA, BRAVO, ALPHA[0], ALPHA[0], 41, finished=False)
+    path = tmp_path / "two.jsonl.zst"
+    write_feed(path, [[[g1, g2]], [[stub]]])
+    series = extract_series(path, "9001")
+    assert series["sessions"] == 2
+    assert series["session_used"] == 1
+    assert [g["id"] for g in series["games"]] == ["g-1", "g-2"]
+
+
+def test_ingest_builds_database(tmp_path: Path) -> None:
+    data = build_data_dir(tmp_path / "data")
+    settings = _settings(tmp_path, data)
+    report = ingest(settings, jobs=1, progress=_quiet)
+    assert report.failures == []
+    assert report.counts["game"] == 2
+    assert report.counts["draft_action"] == 40
+    conn = sqlite3.connect(settings.grid_db)
+    rows = conn.execute(
+        "SELECT game_number, blue_team_id, first_pick_team_id, winner_team_id FROM game "
+        "ORDER BY game_number"
+    ).fetchall()
+    # Game 2: Alpha on red side but with first pick.
+    assert rows == [(1, "100", "100", "100"), (2, "200", "100", "200")]
+    names = {r[0] for r in conn.execute("SELECT name FROM player")}
+    assert "Atop" in names and "Atop " not in names
+    assert not settings.grid_db.with_suffix(".sqlite.tmp").exists()
+
+
+def test_ingest_is_idempotent_and_uses_cache(tmp_path: Path) -> None:
+    data = build_data_dir(tmp_path / "data")
+    settings = _settings(tmp_path, data)
+    first = ingest(settings, jobs=1, progress=_quiet)
+    second = ingest(settings, jobs=1, progress=_quiet)
+    assert first.counts == second.counts
+    assert second.cache_hits == 1
+
+
+def test_doctor_clean_and_fearless_violation(tmp_path: Path) -> None:
+    good = build_data_dir(tmp_path / "good")
+    settings = _settings(tmp_path / "a", good)
+    ingest(settings, jobs=1, progress=_quiet)
+    result = doctor.run(sqlite3.connect(settings.grid_db))
+    assert not result.has_errors
+    assert result.first_pick_on_red == 1
+
+    bad = build_data_dir(tmp_path / "bad", repeat_pick=True)
+    settings_bad = _settings(tmp_path / "b", bad)
+    ingest(settings_bad, jobs=1, progress=_quiet)
+    result_bad = doctor.run(sqlite3.connect(settings_bad.grid_db))
+    assert result_bad.has_errors
+    assert len(result_bad.fearless_violations) == 1
+
+
+def test_scout_report(tmp_path: Path) -> None:
+    data = build_data_dir(tmp_path / "data")
+    settings = _settings(tmp_path, data)
+    ingest(settings, jobs=1, progress=_quiet)
+    conn = sqlite3.connect(settings.grid_db)
+    assert scout.resolve_team(conn, "alpha old") == ("100", "Alpha")
+    report = scout.build(conn, "Bravo")
+    assert report.games == 2 and report.wins == 1
+    assert report.first_pick_games == 0
+    assert all(c.of == 2 for c in report.bans_by)
+    text = scout.render(report)
+    assert "# Scouting: Bravo" in text and "of 2 games" in text
+    with pytest.raises(scout.ScoutError):
+        scout.build(conn, "Nobody")
+
+
+def test_best_assignment_follows_champion_priors() -> None:
+    probs = {
+        "sup": {"top": 0.01, "jungle": 0.01, "mid": 0.01, "bot": 0.01, "support": 0.96},
+        "top": {"top": 0.96, "jungle": 0.01, "mid": 0.01, "bot": 0.01, "support": 0.01},
+    }
+    roles = best_assignment(["sup", "x", "y", "z", "top"], probs)
+    assert roles[0] == "support" and roles[4] == "top"
+
+
+def test_infer_roles_fixes_shuffled_roster() -> None:
+    rows: list[tuple[str, str, str, str, str | None]] = []
+    order = ["top", "jungle", "mid", "bot", "support"]
+    for g in range(20):  # canonical games teach the champion priors
+        for i, role in enumerate(order):
+            rows.append((f"g{g}", "t", f"p{g}{i}", role, f"{role}-champ"))
+    # One game lists the support first and the top laner last.
+    shuffled = ["support", "jungle", "mid", "bot", "top"]
+    for i, role in enumerate(order):
+        rows.append(("odd", "t", f"q{i}", role, f"{shuffled[i]}-champ"))
+    assigned = infer_roles(rows)
+    assert assigned[("odd", "q0")] == "support"
+    assert assigned[("odd", "q4")] == "top"
+
+
+@pytest.mark.parametrize(
+    ("path", "forbidden"),
+    [
+        ("lol/events_1_grid.jsonl.zst", True),
+        (".data/grid.sqlite", True),
+        ("web/app.sqlite", True),
+        ("meta/rosters.csv", True),
+        ("x/stl-hackathon-2026-grid-starter/README.md", True),
+        ("pipeline/src/burn/ingest.py", False),
+        ("web/src/domain/fearless.ts", False),
+    ],
+)
+def test_guard_patterns(path: str, forbidden: bool) -> None:
+    assert is_forbidden(path) is forbidden
+
+
+def test_config_errors(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError):
+        check_data_dir(tmp_path)
+    env = tmp_path / ".env"
+    env.write_text('# comment\nSTL_DATA_DIR="/x/y"\nBAD LINE\n', encoding="utf-8")
+    assert read_dotenv(env) == {"STL_DATA_DIR": "/x/y"}
+    assert BRAVO[0] == "200"

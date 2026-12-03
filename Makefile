@@ -1,0 +1,74 @@
+# Burn Notice: one-command jobs. Run from the repo root.
+#   make setup     install Python (uv) and Node dependencies
+#   make ingest    build .data/grid.sqlite from the GRID starter clone
+#   make dev       run the web app at http://127.0.0.1:3000
+#   make check     lint, typecheck, test and build everything, then guard the data
+#   make demo      production build, served at http://127.0.0.1:3000
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+-include .env
+BURN_DATA_DIR ?= $(CURDIR)/.data
+OUR_TEAM_ID ?= 47351
+export STL_DATA_DIR BURN_DATA_DIR OUR_TEAM_ID
+
+PY := cd pipeline && uv run
+WEB := cd web &&
+
+.PHONY: help setup ingest doctor scout guard dev build demo check check-pipeline check-web \
+        replay-check e2e clean
+
+help:
+	@grep -E '^#   make' Makefile | sed 's/^#   //'
+	@echo "  make doctor / scout TEAM=\"Team Liquid Alienware\" / replay-check / e2e"
+
+setup:
+	cd pipeline && uv sync
+	$(WEB) npm ci
+
+ingest:
+	$(PY) burn ingest
+
+doctor:
+	$(PY) burn doctor
+
+scout:
+	@test -n "$(TEAM)" || (echo 'usage: make scout TEAM="Team Liquid Alienware"' && exit 2)
+	$(PY) burn scout "$(TEAM)"
+
+guard:
+	$(PY) burn guard
+
+dev:
+	$(WEB) npm run dev
+
+build:
+	$(WEB) npm run build
+
+demo: build
+	$(WEB) npm run start
+
+check: check-pipeline check-web guard
+
+check-pipeline:
+	$(PY) ruff check .
+	$(PY) ruff format --check .
+	$(PY) mypy
+	$(PY) pytest
+
+check-web:
+	$(WEB) npm run build
+	$(WEB) npm run typecheck
+	$(WEB) npm run lint
+	$(WEB) npm test
+
+replay-check:
+	$(WEB) npm run replay-check
+
+e2e: build
+	$(WEB) npx playwright test
+
+clean:
+	rm -rf web/.next web/test-results web/playwright-report pipeline/.pytest_cache \
+	       pipeline/.mypy_cache pipeline/.ruff_cache

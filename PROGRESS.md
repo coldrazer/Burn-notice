@@ -1,0 +1,62 @@
+# Progress
+
+Blueprint: *Burn Notice - Birth-to-MVP Blueprint* (8 phases). Submission target Jan 11, 2027;
+deadline Jan 12, 2027 11:00 AM PST.
+
+| Phase | Status |
+| --- | --- |
+| 1 Foundation & Core Build | Done (Dec 3, 2026) |
+| 2 Debug & Self-Heal | Done (Dec 3, 2026) |
+| 3 UI/UX | Next |
+| 4–8 | Not started |
+
+## Phase 1: Foundation & Core Build
+
+**Built**
+
+- `pipeline/` (`burn` CLI): `ingest` (parallel, cached, atomic), `doctor`, `scout`, `guard`;
+  role inference from champions; 16 pytest tests on synthetic feeds.
+- `web/src/domain/`: `fearless.ts` (first-pick-team draft order, hard Fearless, undo,
+  `planningContext`), `scoring.ts` (comfort, Pool Pressure, Burn List), `scout.ts`,
+  `replay.ts`; 32 Vitest tests.
+- `web/`: pages `/scenarios`, `/war-room/[id]`, `/scout/[teamId]`, `/replay`, `/sheet/[id]`;
+  API `/api/scenarios[/id[/actions|undo|winner|games]]`, `/api/replay`, `/api/health`;
+  `app.sqlite` via Drizzle migration `0000_init`.
+- Root `Makefile`, `.env.example`, `.gitignore`, `README.md`, `ARCHITECTURE.md`.
+
+**Commands and results (Dec 3, 2026)**
+
+| Command | Result |
+| --- | --- |
+| `make ingest` | 745/745 series, 1,740 games, 34,702 draft actions, 17,417 player-games; 18 s cold, 1.4 s cached |
+| `make doctor` | OK: 0 Fearless violations in 570 multi-game series; 2 of 1,723 drafts out of order (recording anomalies); 17 incomplete drafts; first pick on red side in 243 games |
+| `make check` | exit 0, zero warnings (ruff, ruff format, mypy strict, pytest 16, next build, tsc, ESLint `--max-warnings 0`, Vitest 32, burn guard) |
+| `make scout TEAM="Cloud9 Kia"` | Report with samples; roles Thanatos top, Blaber jungle, Loki/APA mid, Tactical bot, Vulcan support |
+| API smoke (curl) | Full Game 1, winner, Game 2; Fearless lock 409, ban reuse allowed, unknown champion 409, bad input 400, stale step 409, undo across games |
+| Replay C9 vs FlyQuest (LCS Split 2 2026 playoffs, 5 games) | Loaded onto the board; prep sheet shows FlyQuest's support at 0% comfort left by game 5 |
+
+## Phase 2: Debug & Self-Heal
+
+| Command | Result |
+| --- | --- |
+| `make replay-check` | OK: 1,716 real games replayed, 0 Fearless violations, 2 games out of order (0.11%), 17 incomplete drafts skipped |
+| `make e2e` (Playwright, Chrome) | 2 passed, three runs in a row: cold-start loop (create, 20-step draft, winner, game 2, Fearless lock, reload, undo) and the stale/double submit returning 409 |
+| `make check` | exit 0, zero warnings |
+
+Nine bugs fixed, each with a regression test: see [DEBUG_LOG.md](DEBUG_LOG.md).
+
+## Open issues
+
+- `npm audit`: 4 moderate findings, all in `drizzle-kit`'s dev-only esbuild; runtime
+  dependencies have 0. Track in Phase 6.
+- Pool Pressure and the Burn List use each team's *current* roster (latest game), also when
+  replaying an older series.
+- Not-found pages render the not-found message with HTTP 200 (streamed inside Suspense).
+- No keyboard shortcuts beyond Enter-to-lock in search; no champion icons (Phase 3).
+- `.idea` / `.junie` folders not yet committed: open the repo in PyCharm/WebStorm with Junie
+  for Phase 3 onward so the JetBrains workflow is recorded.
+
+## Next action
+
+Phase 3 (UI/UX): paste the Phase 3 prompt into Junie in WebStorm. Start with the tokens file
+and keyboard shortcuts (Cmd+K, Backspace undo, 1–5 game tabs), then `burn icons`.

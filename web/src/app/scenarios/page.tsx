@@ -1,0 +1,66 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { NewScenarioForm } from "@/components/NewScenarioForm";
+import { Skeleton, handleDataError } from "@/components/States";
+import { scenariosPage } from "@/server/pageData";
+
+export default function ScenariosPage() {
+  return (
+    <Suspense fallback={<Skeleton label="Loading scenarios" rows={6} />}>
+      <Scenarios />
+    </Suspense>
+  );
+}
+
+async function Scenarios() {
+  let data: Awaited<ReturnType<typeof scenariosPage>>;
+  try {
+    data = await scenariosPage();
+  } catch (error) {
+    return handleDataError(error);
+  }
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <section aria-labelledby="scenarios-heading">
+        <h1 id="scenarios-heading" className="text-xl font-semibold">
+          Scenarios
+        </h1>
+        {data.scenarios.length === 0 ? (
+          <p className="mt-4 rounded-md border border-line bg-panel p-4 text-sm text-muted">
+            No scenarios yet. Create one to plan a series against an opponent, or load a real
+            series from <Link className="text-accent underline" href="/replay">Replay</Link>.
+          </p>
+        ) : (
+          <ul className="mt-4 divide-y divide-line rounded-md border border-line bg-panel">
+            {data.scenarios.map((s) => (
+              <li key={s.id} className="flex items-center gap-4 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <Link href={`/war-room/${s.id}`} className="block truncate font-medium hover:underline" title={s.name}>
+                    {s.name}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    Bo{s.bestOf} · Fearless {s.fearlessMode} · {s.games} game{s.games === 1 ? "" : "s"} ·
+                    updated {s.updatedAt.slice(0, 16).replace("T", " ")} UTC
+                  </p>
+                </div>
+                <span className="tabular text-sm" aria-label={`Score ${s.usWins} to ${s.themWins}`}>
+                  {s.usWins}–{s.themWins}
+                </span>
+                <Link href={`/scout/${s.oppTeamId}`} className="text-xs text-muted hover:text-ink">
+                  Scout {data.names[s.oppTeamId] ?? s.oppTeamId}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section aria-labelledby="new-heading" className="rounded-md border border-line bg-panel p-4">
+        <h2 id="new-heading" className="font-semibold">
+          New scenario
+        </h2>
+        <p className="mt-1 text-xs text-muted">Playing as {data.us.name}.</p>
+        <NewScenarioForm teams={data.teams.map((t) => ({ id: t.id, name: t.name, lastPlayed: t.lastPlayed, games: t.games }))} />
+      </section>
+    </div>
+  );
+}

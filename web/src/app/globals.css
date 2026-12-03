@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* Semantic tokens. Dark by default (scrim rooms); the prep sheet prints light. */
+@theme {
+  --color-surface: #0b0d10;
+  --color-panel: #12151a;
+  --color-panel-2: #181c22;
+  --color-line: #262b33;
+  --color-ink: #e6e8eb;
+  --color-muted: #8b93a1;
+  --color-blue-side: #4aa3ff;
+  --color-red-side: #ff5c6c;
+  --color-ban: #e3a43a;
+  --color-locked: #4a505b;
+  --color-positive: #3ccf8e;
+  --color-negative: #ff7a7a;
+  --color-accent: #7cc4ff;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  html {
+    color-scheme: light;
+  }
+  body {
+    background: #fff;
+    color: #111;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

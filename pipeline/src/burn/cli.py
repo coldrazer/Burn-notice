@@ -1,0 +1,111 @@
+"""`burn` command line: the offline jobs behind Burn Notice.
+
+burn ingest            rebuild .data/grid.sqlite from the GRID clone
+burn doctor            check the built database for gaps and rule violations
+burn scout TEAM        print a Markdown scouting report for one team
+burn guard             refuse to let licensed data reach git
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from burn import doctor as doctor_mod
+from burn import guard as guard_mod
+from burn import scout as scout_mod
+from burn.config import REPO_ROOT, ConfigError, Settings, load_settings
+from burn.ingest import ingest as run_ingest
+
+app = typer.Typer(add_completion=False, no_args_is_help=True, help=__doc__)
+
+
+def _settings(require_data: bool = True) -> Settings:
+    try:
+        return load_settings(require_data=require_data)
+    except ConfigError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(2) from exc
+
+
+def _open_grid(settings: Settings) -> sqlite3.Connection:
+    if not settings.grid_db.is_file():
+        typer.echo(f"error: {settings.grid_db} not found. Run `make ingest` first.", err=True)
+        raise typer.Exit(2)
+    conn = sqlite3.connect(f"file:{settings.grid_db}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+@app.command()
+def ingest(
+    jobs: Annotated[int, typer.Option(min=1, max=64, help="Parallel workers")] = max(
+        1, os.cpu_count() or 1
+    ),
+    no_cache: Annotated[bool, typer.Option("--no-cache", help="Re-read every feed")] = False,
+    limit: Annotated[int | None, typer.Option(min=1, help="Only the first N series")] = None,
+) -> None:
+    """Rebuild .data/grid.sqlite from the GRID starter clone."""
+    settings = _settings()
+    report = run_ingest(settings, jobs=jobs, use_cache=not no_cache, limit=limit)
+    typer.echo(
+        f"Built {settings.grid_db} in {report.seconds:.1f}s "
+        f"({report.series_ok}/{report.series_total} series, {report.cache_hits} from cache)"
+    )
+    for table, count in report.counts.items():
+        typer.echo(f"  {table:<13} {count:>7}")
+    for series_id, error in report.failures:
+        typer.echo(f"  ! series {series_id}: {error}", err=True)
+    if report.skipped_games:
+        typer.echo(f"  ! {len(report.skipped_games)} games skipped (see burn doctor)", err=True)
+
+
+@app.command()
+def doctor() -> None:
+    """Report data gaps, draft-order and Fearless violations in grid.sqlite."""
+    settings = _settings(require_data=False)
+    with _open_grid(settings) as conn:
+        result = doctor_mod.run(conn)
+    typer.echo(doctor_mod.render(result))
+    if result.has_errors:
+        raise typer.Exit(1)
+
+
+@app.command()
+def scout(
+    team: Annotated[str, typer.Argument(help="Team name, earlier name, or GRID team id")],
+    last: Annotated[int | None, typer.Option(min=1, help="Only the team's last N games")] = None,
+    event: Annotated[str | None, typer.Option(help="Only events containing this text")] = None,
+) -> None:
+    """Print a Markdown scouting report for one team."""
+    settings = _settings(require_data=False)
+    with _open_grid(settings) as conn:
+        try:
+            report = scout_mod.build(conn, team, last=last, event=event)
+        except scout_mod.ScoutError as exc:
+            typer.echo(f"error: {exc}", err=True)
+            raise typer.Exit(1) from exc
+    typer.echo(scout_mod.render(report))
+
+
+@app.command()
+def guard(
+    repo: Annotated[Path, typer.Option(help="Repository to check")] = REPO_ROOT,
+) -> None:
+    """Fail if any tracked or staged file looks like licensed GRID data."""
+    problems = guard_mod.check(repo)
+    if problems:
+        typer.echo("burn guard: licensed data must not be committed:", err=True)
+        for path in problems:
+            typer.echo(f"  {path}", err=True)
+        raise typer.Exit(1)
+    typer.echo("burn guard: clean")
+
+
+def main() -> None:  # pragma: no cover - console entry
+    sys.exit(app())

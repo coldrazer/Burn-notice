@@ -1,0 +1,32 @@
+# Debug log
+
+Bugs found while building and hardening Phases 1–2, newest first. Each has a regression test
+or a check that runs in `make check` / `make replay-check`.
+
+| # | Bug | Root cause | Fix | Regression test |
+| --- | --- | --- | --- | --- |
+| 9 | Replay check reported a Fearless violation in series 2754353 game 3 that `burn doctor` didn't | GRID recorded game 2 seq 12 as a ban and seq 13 as a pick. Replay relabelled the action with the order's kind, so a banned champion became a "pick" and a lock | Order anomalies are recorded with their recorded kind and team (`recordUnchecked(…, as)`) | `replay.test.ts` › keeps a recorded ban as a ban when the recording breaks the order |
+| 8 | Drafts missing an action showed up as dozens of order anomalies | Replay ran the incomplete draft, so every later action was one step off | Incomplete drafts are flagged and skipped before replay; order anomalies dropped from 15 to the real 2 | `replay.test.ts` › stops at gaps and incomplete drafts |
+| 7 | One rejected action made the rest of a replayed draft fail | A Fearless failure left its slot empty, shifting every later step | The recorded action still occupies its slot (`recordUnchecked`) | `replay.test.ts` › flags a champion picked twice as a Fearless problem (expects exactly one problem) |
+| 6 | Burn List kept scoring the finished game after its draft completed | It used the current game's open slots even with no slots left | `planningContext()` plans the next game once the draft is complete, with that game's Fearless locks and games left | `fearless.test.ts` › plans the next game once the current draft is complete |
+| 5 | Turbopack warned that `env.ts` traced the whole project into the build | `path.join(process.cwd(), "..", ".data")` is dynamic filesystem access | `turbopackIgnore` on runtime data paths; verified `.next` traces never mention `.data` | `make check` builds with zero warnings |
+| 4 | Build would need network access | The scaffold loaded Geist from Google Fonts at build time | System font stack | Offline `next build` in `make check` |
+| 3 | Roles were wrong for Cloud9 Kia (support listed as top) | GRID lists 2026 rosters in no fixed order; slot index is not role | Infer roles from champions with a two-round assignment over all games | `test_pipeline.py` › test_infer_roles_fixes_shuffled_roster |
+| 2 | Player names like `"Loki "` | Trailing spaces in the source names | Strip team and player names on ingest | `test_pipeline.py` › test_ingest_builds_database |
+| 1 | Draft order looked wrong for some games (team on red side banning first) | The engine assumed blue side drafts first; since 2025 first pick is chosen separately from side | Draft order is relative to the first-pick team; side is stored separately per game | `fearless.test.ts` › assigns steps to the first-pick team, whatever its side; `burn doctor` (2 of 1,723 out of order) |
+
+## Checks for agent-typical bugs
+
+| Risk | Status |
+| --- | --- |
+| Blue and red swapped between `game` and `draft_action` | `burn doctor`: 0.1% of drafts out of first-pick order (the 2 recording anomalies) |
+| Team names used where IDs are required | All joins and scenario rows use GRID ids; names only for display |
+| Bans treated as Fearless locks | `fearless.test.ts` › locks picks by either team, not bans |
+| Undo across a game boundary | `fearless.test.ts` › undoes a game start, then the winner, then actions; E2E undo step |
+| `game_number` off by one | `replay-check` replays 1,716 games in order; gaps are reported |
+| A Bo3 continuing after 2 wins | `fearless.test.ts` › ends a Bo3 at 2 wins and a Bo5 at 3 |
+| State lost on reload | E2E reloads mid-series and checks score, step and locks |
+| A double click locking two actions | Client sends the step it fills; the server returns 409 for a stale step (E2E API test) |
+| Unawaited DB writes | better-sqlite3 is synchronous; each change is one transaction |
+| UTC shown unconverted | Times shown as dates or labelled UTC |
+| NaN scores for a player with 0 games | `scoring.test.ts` › is zero with no games and never NaN |
