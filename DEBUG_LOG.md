@@ -5,6 +5,7 @@ or a check that runs in `make check` / `make replay-check`.
 
 | # | Bug | Root cause | Fix | Regression test |
 | --- | --- | --- | --- | --- |
+| 13 | Scout missed a first pick for SK Gaming (Phase 4 audit) | First picks were counted only at seq 7, but GRID dropped an action in a few drafts, shifting the first pick to seq 6 | First pick = the earliest pick of the game, in both the web scout and `burn scout` | `scout.test.ts` › finds the first pick even when a dropped action shifted the seqs; `make audit` |
 | 12 | Fast keyboard locking silently dropped picks (Phase 3) | Locks were refused while the previous save was in flight, but the optimistic board already showed the next step | One ordered action queue: each lock builds on the latest optimistic state; the board reloads from the server if any change fails | `e2e` › a full game 1 draft can be locked by keyboard alone (20 Enters without waiting, then reload) |
 | 11 | Build failed: `usePathname()` outside `<Suspense>` (Phase 3) | Cache Components prerenders the layout; the nav rail reads the URL | Nav rail renders in `<Suspense>` with a static fallback of the same links | `make check` build |
 | 10 | `/scenarios` overflowed at 390 px (Phase 3) | Grid items default to `min-width: auto`, so a long scenario name widened the column | `min-w-0` on the grid columns | Overflow scan at 390/768/1280/1440 px |

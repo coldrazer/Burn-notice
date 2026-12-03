@@ -121,6 +121,9 @@ def build(
     late: Counter[str] = Counter()
     first_picks: Counter[str] = Counter()
     fp_games = {g[0] for g in games if g[3] == team_id}
+    # The first pick is the earliest pick of the game: seq 7 in a complete draft, but GRID
+    # dropped an action in a few drafts, shifting every later seq.
+    first_pick_of: dict[str, tuple[int, str, str]] = {}
     for game_id, seq, kind, drafter, champ in actions:
         if kind == "ban":
             if drafter == team_id:
@@ -128,7 +131,12 @@ def build(
                 (early if number[game_id] <= 2 else late)[champ] += 1
             else:
                 bans_against[champ] += 1
-        elif seq == 7 and drafter == team_id and game_id in fp_games:
+        else:
+            seen = first_pick_of.get(game_id)
+            if seen is None or seq < seen[0]:
+                first_pick_of[game_id] = (seq, drafter, champ)
+    for game_id, (_, drafter, champ) in first_pick_of.items():
+        if drafter == team_id and game_id in fp_games:
             first_picks[champ] += 1
 
     report = ScoutReport(

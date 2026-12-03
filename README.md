@@ -54,6 +54,8 @@ If the data lives elsewhere, copy `.env.example` to `.env` and set `STL_DATA_DIR
 | `make dev` / `make demo` | Dev server / production build, both on 127.0.0.1:3000 |
 | `make check` | ruff, mypy, pytest, Next build, tsc, ESLint, Vitest, then `burn guard` |
 | `make replay-check` | Replay every recorded series through the Fearless engine |
+| `make audit` | Recompute Scout numbers and a Burn List row in plain SQL and compare with the app |
+| `make verify SERIES=2953533` | Re-read one raw feed and compare its drafts with the database |
 | `make e2e` | Playwright end-to-end loop (needs `make ingest` first) |
 
 On Linux without Playwright's bundled browser, run e2e with

@@ -21,6 +21,7 @@ from burn import guard as guard_mod
 from burn import icons as icons_mod
 from burn import scout as scout_mod
 from burn.config import REPO_ROOT, ConfigError, Settings, load_settings
+from burn.extract import extract_series
 from burn.ingest import ingest as run_ingest
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help=__doc__)
@@ -106,6 +107,39 @@ def guard(
             typer.echo(f"  {path}", err=True)
         raise typer.Exit(1)
     typer.echo("burn guard: clean")
+
+
+@app.command()
+def verify(
+    series: Annotated[str, typer.Argument(help="GRID series id, e.g. 2953533")],
+) -> None:
+    """Re-read one series feed (no cache) and compare every draft action with grid.sqlite."""
+    settings = _settings()
+    feed = settings.data_dir / "lol" / f"events_{series}_grid.jsonl.zst"
+    if not series.isdigit() or not feed.is_file():
+        typer.echo(f"error: no feed for series {series!r}", err=True)
+        raise typer.Exit(2)
+    raw = extract_series(feed, series)
+    with _open_grid(settings) as conn:
+        mismatches = 0
+        for game in raw["games"]:
+            stored = conn.execute(
+                "SELECT d.seq, d.kind, d.team_id, d.champion_id FROM draft_action d "
+                "JOIN game g ON g.id = d.game_id WHERE g.id = ? ORDER BY d.seq",
+                (game["id"],),
+            ).fetchall()
+            expected = [
+                (d["seq"], d["kind"], d["team_id"], d["champion_id"]) for d in game["draft"]
+            ]
+            same = [tuple(r) for r in stored] == expected
+            mismatches += 0 if same else 1
+            typer.echo(
+                f"  game {game['number']}: feed {len(expected)} actions, db {len(stored)}: "
+                + ("match" if same else "MISMATCH")
+            )
+    typer.echo("Result: OK" if mismatches == 0 else f"Result: {mismatches} game(s) differ")
+    if mismatches:
+        raise typer.Exit(1)
 
 
 @app.command()

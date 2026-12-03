@@ -71,7 +71,6 @@ export interface ScoutSummary {
 
 export const LATE_GAME = 3;
 export const MIN_LATE_GAMES_FOR_SHIFT = 3;
-export const FIRST_PICK_SEQ = 7;
 
 /** Compare dotted patch strings numerically: "26.10" > "26.9". */
 export function comparePatch(a: string, b: string): number {
@@ -127,6 +126,9 @@ export function summarize(
   const against = new Map<string, number>();
   const firstPicks = new Map<string, number>();
   const picks = new Map<string, number>();
+  // The first pick is the earliest pick action of the game. That is seq 7 in a complete
+  // draft, but GRID dropped an action in a few drafts, shifting every later seq.
+  const firstPickOf = new Map<string, ScoutAction>();
 
   for (const a of allActions) {
     const g = byId.get(a.gameId);
@@ -138,10 +140,14 @@ export function summarize(
       } else {
         bump(against, a.championId);
       }
-    } else if (a.byTeam) {
-      bump(picks, a.championId);
-      if (a.seq === FIRST_PICK_SEQ && g.hadFirstPick) bump(firstPicks, a.championId);
+    } else {
+      const seen = firstPickOf.get(a.gameId);
+      if (!seen || a.seq < seen.seq) firstPickOf.set(a.gameId, a);
+      if (a.byTeam) bump(picks, a.championId);
     }
+  }
+  for (const [gameId, a] of firstPickOf) {
+    if (a.byTeam && byId.get(gameId)?.hadFirstPick) bump(firstPicks, a.championId);
   }
 
   const banStat = (championId: string): BanStat => ({

@@ -18,11 +18,11 @@ PY := cd pipeline && uv run
 WEB := cd web &&
 
 .PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web \
-        replay-check e2e clean
+        replay-check audit verify e2e clean
 
 help:
 	@grep -E '^#   make' Makefile | sed 's/^#   //'
-	@echo "  make doctor / scout TEAM=\"Team Liquid Alienware\" / replay-check / e2e"
+	@echo "  make doctor / scout TEAM=\"Team Liquid Alienware\" / replay-check / audit / verify SERIES=id / e2e"
 
 setup:
 	cd pipeline && uv sync
@@ -69,6 +69,13 @@ check-web:
 
 replay-check:
 	$(WEB) npm run replay-check
+
+audit:
+	$(WEB) npm run audit
+
+verify:
+	@test -n "$(SERIES)" || (echo 'usage: make verify SERIES=2953533' && exit 2)
+	$(PY) burn verify "$(SERIES)"
 
 e2e: build
 	$(WEB) npx playwright test

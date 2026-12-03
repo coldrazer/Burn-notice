@@ -38,10 +38,19 @@ describe("scout summary", () => {
     expect(s.bansAgainst[0]?.rate).toEqual({ hits: 7, of: 7 });
   });
 
-  it("only counts seq-7 picks in first-pick games as first picks", () => {
+  it("only counts first picks in games where the team had first pick", () => {
     const s = summarize(games, actions);
     expect(s.firstPickGames).toBe(4);
     expect(s.firstPicks).toEqual([{ championId: "ezreal", rate: { hits: 4, of: 4 } }]);
+  });
+
+  it("finds the first pick even when a dropped action shifted the seqs", () => {
+    const g = game(1, 1, { hadFirstPick: true });
+    const shifted: ScoutAction[] = [
+      { gameId: "g1", seq: 6, kind: "pick", byTeam: true, championId: "ezreal" },
+      { gameId: "g1", seq: 7, kind: "pick", byTeam: false, championId: "vi" },
+    ];
+    expect(summarize([g], shifted).firstPicks).toEqual([{ championId: "ezreal", rate: { hits: 1, of: 1 } }]);
   });
 
   it("finds late-series ban shifts", () => {

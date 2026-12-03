@@ -1,4 +1,6 @@
+import path from "node:path";
 import { type Page, expect, test } from "@playwright/test";
+import Database from "better-sqlite3";
 
 /** The core loop, from a cold start: requires `make ingest` to have built grid.sqlite. */
 
@@ -145,4 +147,34 @@ test("a full game 1 draft can be locked by keyboard alone", async ({ page, reque
   await page.locator("html[data-war-room-ready]").waitFor({ state: "attached" });
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus-visible")).toHaveCount(1);
+});
+
+test("replaying Cloud9 Kia's longest 2026 series reproduces every recorded pick and ban", async ({ request }) => {
+  const grid = new Database(path.resolve(process.env.BURN_DATA_DIR ?? path.join(process.cwd(), "..", ".data"), "grid.sqlite"), {
+    readonly: true,
+  });
+  const series = grid
+    .prepare(
+      `SELECT s.id FROM series s JOIN game g ON g.series_id = s.id
+       WHERE '47351' IN (s.team1_id, s.team2_id) AND s.event LIKE '%2026%'
+       GROUP BY s.id ORDER BY COUNT(*) DESC, s.scheduled_start DESC LIMIT 1`,
+    )
+    .get() as { id: string };
+  const recorded = grid
+    .prepare(
+      `SELECT g.game_number AS game, d.seq, d.kind, CASE WHEN d.team_id = '47351' THEN 'us' ELSE 'them' END AS team,
+              d.champion_id AS championId
+       FROM draft_action d JOIN game g ON g.id = d.game_id WHERE g.series_id = ? ORDER BY g.game_number, d.seq`,
+    )
+    .all(series.id);
+  grid.close();
+
+  const res = await request.post("/api/replay", { data: { seriesId: series.id } });
+  expect(res.status()).toBe(201);
+  const view = (await res.json()) as {
+    series: { games: { gameNumber: number; actions: { seq: number; kind: string; team: string; championId: string }[] }[] };
+  };
+  const onBoard = view.series.games.flatMap((g) => g.actions.map((a) => ({ game: g.gameNumber, ...a })));
+  expect(onBoard).toEqual(recorded);
+  expect(onBoard.length).toBe(100); // 5 games x 20 actions
 });

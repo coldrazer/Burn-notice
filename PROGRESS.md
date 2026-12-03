@@ -7,8 +7,10 @@ deadline Jan 12, 2027 11:00 AM PST.
 | --- | --- |
 | 1 Foundation & Core Build | Done (Dec 3, 2026) |
 | 2 Debug & Self-Heal | Done (Dec 3, 2026) |
-| 3 UI/UX | Next |
-| 4–8 | Not started |
+| 3 UI/UX | Done (Dec 3, 2026) |
+| 4 Completeness Audit | Done (Dec 3, 2026) |
+| 5 Database Schema & Integrity | Next |
+| 6–8 | Not started |
 
 ## Phase 1: Foundation & Core Build
 
@@ -45,6 +47,35 @@ deadline Jan 12, 2027 11:00 AM PST.
 
 Nine bugs fixed, each with a regression test: see [DEBUG_LOG.md](DEBUG_LOG.md).
 
+## Phase 3: UI/UX
+
+- `burn icons` caches Data Dragon champion squares (156/156 matched by name), served locally
+  by `/api/icons/[id]`; monogram tiles without the cache.
+- Semantic tokens (dark default, light and print), focus rings, reduced motion, 44px targets,
+  no raw colours in components; left nav rail; `/scout` team index.
+- Five states verified by forcing each: War Room skeleton, empty (no `grid.sqlite`, health 503),
+  error with Retry (corrupt database), stale banner (data repo newer than the build),
+  populated.
+- Keyboard: ⌘/Ctrl K, Enter, Backspace, 1–5, Esc. An ordered action queue means 20 Enters
+  typed without waiting save exactly 20 steps. Undo toast; delete with a confirm dialog.
+- Overflow scan: no horizontal overflow on any page at 390, 768, 1280 or 1440 px; phones get
+  a read-only War Room summary.
+
+## Phase 4: Completeness Audit
+
+See [AUDIT_COMPLETENESS.md](AUDIT_COMPLETENESS.md).
+
+| Command | Result |
+| --- | --- |
+| Fake-code scan | Clean |
+| `make audit` (6 seeds, 18 teams) | Scout numbers and a Burn List row match plain SQL |
+| `make verify SERIES=2953533` | All 5 games of C9's longest 2026 series match the raw feed |
+| `make e2e` | 7 passed, three runs in a row (adds replay fidelity: 100 of 100 actions) |
+| `make check` | exit 0, zero warnings (18 pytest, 33 Vitest) |
+
+One bug fixed: first picks were counted only at seq 7; drafts with a dropped action shift it
+(DEBUG_LOG #13).
+
 ## Open issues
 
 - `npm audit`: 4 moderate findings, all in `drizzle-kit`'s dev-only esbuild; runtime
@@ -52,11 +83,11 @@ Nine bugs fixed, each with a regression test: see [DEBUG_LOG.md](DEBUG_LOG.md).
 - Pool Pressure and the Burn List use each team's *current* roster (latest game), also when
   replaying an older series.
 - Not-found pages render the not-found message with HTTP 200 (streamed inside Suspense).
-- No keyboard shortcuts beyond Enter-to-lock in search; no champion icons (Phase 3).
 - `.idea` / `.junie` folders not yet committed: open the repo in PyCharm/WebStorm with Junie
   for Phase 3 onward so the JetBrains workflow is recorded.
 
 ## Next action
 
-Phase 3 (UI/UX): paste the Phase 3 prompt into Junie in WebStorm. Start with the tokens file
-and keyboard shortcuts (Cmd+K, Backspace undo, 1–5 game tabs), then `burn icons`.
+Phase 5 (Database Schema & Integrity): paste the Phase 5 prompt into Junie in PyCharm /
+DataGrip. Start with CHECK constraints and the missing indexes on grid.sqlite, then Drizzle
+down-migrations for app.sqlite.

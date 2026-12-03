@@ -12,7 +12,8 @@
     "test:coverage": "vitest run --coverage",
     "replay-check": "tsx scripts/replay-check.ts",
     "db:generate": "drizzle-kit generate",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "audit": "tsx scripts/audit.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
