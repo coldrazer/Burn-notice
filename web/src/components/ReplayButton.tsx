@@ -18,7 +18,7 @@ export function ReplayButton({ seriesId }: { seriesId: string }) {
       <button
         type="button"
         disabled={pending}
-        className="rounded border border-accent px-2 py-1 text-xs text-accent disabled:opacity-50"
+        className="min-h-11 rounded-md border border-accent px-3 text-xs text-accent disabled:opacity-50"
         onClick={async () => {
           setPending(true);
           setError(null);

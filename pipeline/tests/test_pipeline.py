@@ -9,6 +9,7 @@ from burn import doctor, scout
 from burn.config import ConfigError, Settings, check_data_dir, read_dotenv
 from burn.extract import extract_series
 from burn.guard import is_forbidden
+from burn.icons import download_icons, match, normalise
 from burn.ingest import ingest
 from burn.roles import best_assignment, infer_roles
 
@@ -151,3 +152,42 @@ def test_config_errors(tmp_path: Path) -> None:
     env.write_text('# comment\nSTL_DATA_DIR="/x/y"\nBAD LINE\n', encoding="utf-8")
     assert read_dotenv(env) == {"STL_DATA_DIR": "/x/y"}
     assert BRAVO[0] == "200"
+
+
+def test_icon_matching_uses_names_not_file_guesses() -> None:
+    ddragon = {
+        "MonkeyKing": {"name": "Wukong", "image": {"full": "MonkeyKing.png"}},
+        "Nunu": {"name": "Nunu & Willump", "image": {"full": "Nunu.png"}},
+        "KSante": {"name": "K'Sante", "image": {"full": "KSante.png"}},
+    }
+    mapping, unmatched = match(
+        [("1", "Wukong"), ("2", "Nunu & Willump"), ("3", "K'Sante"), ("4", "Newchamp")], ddragon
+    )
+    assert mapping == {"1": "MonkeyKing.png", "2": "Nunu.png", "3": "KSante.png"}
+    assert unmatched == ["Newchamp"]
+    assert normalise("Kai'Sa") == "kaisa"
+
+
+def test_download_icons_offline_with_fake_getter(tmp_path: Path) -> None:
+    import json as _json
+
+    data = build_data_dir(tmp_path / "data")
+    settings = _settings(tmp_path, data)
+    ingest(settings, jobs=1, progress=_quiet)
+    payload = {
+        f"Champ{n:03d}": {"name": f"Champ{n:03d}", "image": {"full": f"C{n}.png"}}
+        for n in range(1, 41)
+    }
+
+    def getter(url: str) -> bytes:
+        if url.endswith("versions.json"):
+            return b'["99.1.1"]'
+        if url.endswith("champion.json"):
+            return _json.dumps({"data": payload}).encode()
+        return b"PNG"
+
+    report = download_icons(settings.grid_db, tmp_path / "icons", getter=getter, progress=_quiet)
+    assert report.version == "99.1.1"
+    assert report.downloaded == 40 and report.unmatched == []
+    again = download_icons(settings.grid_db, tmp_path / "icons", getter=getter, progress=_quiet)
+    assert again.cached == 40 and again.downloaded == 0

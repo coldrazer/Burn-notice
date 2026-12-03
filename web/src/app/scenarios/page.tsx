@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { DeleteScenario } from "@/components/DeleteScenario";
 import { NewScenarioForm } from "@/components/NewScenarioForm";
 import { Skeleton, handleDataError } from "@/components/States";
 import { scenariosPage } from "@/server/pageData";
@@ -21,7 +22,7 @@ async function Scenarios() {
   }
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <section aria-labelledby="scenarios-heading">
+      <section aria-labelledby="scenarios-heading" className="min-w-0">
         <h1 id="scenarios-heading" className="text-xl font-semibold">
           Scenarios
         </h1>
@@ -46,15 +47,16 @@ async function Scenarios() {
                 <span className="tabular text-sm" aria-label={`Score ${s.usWins} to ${s.themWins}`}>
                   {s.usWins}–{s.themWins}
                 </span>
-                <Link href={`/scout/${s.oppTeamId}`} className="text-xs text-muted hover:text-ink">
+                <Link href={`/scout/${s.oppTeamId}`} className="hidden min-h-11 items-center px-2 text-xs text-muted hover:text-ink sm:flex">
                   Scout {data.names[s.oppTeamId] ?? s.oppTeamId}
                 </Link>
+                <DeleteScenario id={s.id} name={s.name} games={s.games} />
               </li>
             ))}
           </ul>
         )}
       </section>
-      <section aria-labelledby="new-heading" className="rounded-md border border-line bg-panel p-4">
+      <section aria-labelledby="new-heading" className="min-w-0 rounded-md border border-line bg-panel p-4">
         <h2 id="new-heading" className="font-semibold">
           New scenario
         </h2>

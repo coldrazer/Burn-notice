@@ -6,7 +6,7 @@ const OPPONENT = "Team Liquid Alienware";
 
 async function lockNext(page: Page, expectAfter: RegExp) {
   await page.getByRole("button", { name: /, Available$/ }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: /Game \d/ })).toHaveText(expectAfter);
+  await expect(page.locator("#draft-status")).toHaveText(expectAfter);
 }
 
 test("create, draft game 1, advance, reload, Fearless locks hold", async ({ page }) => {
@@ -26,7 +26,7 @@ test("create, draft game 1, advance, reload, Fearless locks hold", async ({ page
   // Scout panel and Burn List render with real data.
   await expect(page.getByRole("heading", { name: `Scout: ${OPPONENT}` })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Burn List" })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: /Game 1/ })).toContainText("step 1 of 20");
+  await expect(page.locator("#draft-status")).toContainText("step 1 of 20");
 
   for (let step = 2; step <= 20; step += 1) {
     await lockNext(page, new RegExp(`step ${step} of 20`));
@@ -34,12 +34,13 @@ test("create, draft game 1, advance, reload, Fearless locks hold", async ({ page
   await lockNext(page, /draft complete/);
 
   // The champion picked at step 7 (our first pick, red side).
-  const firstPick = (await page.getByRole("list", { name: "Cloud9 Kia picks" }).getByRole("listitem").first().getAttribute("title")) ?? "";
+  const slotTitle = (await page.getByRole("list", { name: "Cloud9 Kia picks" }).getByRole("listitem").first().getAttribute("title")) ?? "";
+  const firstPick = slotTitle.split(": ")[1] ?? ""; // "pick 7: Champion"
   expect(firstPick).not.toBe("");
 
   await page.getByRole("button", { name: "Cloud9 Kia won" }).click();
   await page.getByRole("button", { name: "Start game 2" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /Game 2/ })).toContainText("step 1 of 20");
+  await expect(page.locator("#draft-status")).toContainText("step 1 of 20");
 
   const locked = page.getByRole("button", { name: `${firstPick}, Locked: picked in game 1` });
   await expect(locked).toBeDisabled();
@@ -47,12 +48,12 @@ test("create, draft game 1, advance, reload, Fearless locks hold", async ({ page
   // State survives a reload.
   await page.reload();
   await expect(page.getByRole("button", { name: /^Game 1/ })).toContainText("(W)");
-  await expect(page.getByRole("status").filter({ hasText: /Game 2/ })).toContainText("step 1 of 20");
+  await expect(page.locator("#draft-status")).toContainText("step 1 of 20");
   await expect(page.getByRole("button", { name: `${firstPick}, Locked: picked in game 1` })).toBeDisabled();
 
   // Undo walks back across the game boundary.
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: /Game 1/ })).toContainText("won by Cloud9 Kia");
+  await expect(page.locator("#draft-status")).toContainText("won by Cloud9 Kia");
 });
 
 test("a stale or doubled submit is rejected, not recorded twice", async ({ request }) => {
@@ -73,4 +74,75 @@ test("a stale or doubled submit is rejected, not recorded twice", async ({ reque
   expect(again.status()).toBe(409);
   const view = await (await request.get(`/api/scenarios/${meta.id}`)).json();
   expect(view.series.games[0].actions).toHaveLength(1);
+});
+
+test("keyboard: Cmd+K search, Enter locks, Backspace undoes, digits switch games", async ({ page, request }) => {
+  const created = await request.post("/api/scenarios", {
+    data: { oppTeamId: "47363", bestOf: 3, fearlessMode: "hard", ourSide: "blue", firstPick: "us" },
+  });
+  const { meta } = (await created.json()) as { meta: { id: string } };
+  await page.goto(`/war-room/${meta.id}`);
+  const status = page.locator("#draft-status");
+  await expect(status).toContainText("step 1 of 20");
+  await page.locator("html[data-war-room-ready]").waitFor({ state: "attached" });
+
+  await page.keyboard.press("ControlOrMeta+k");
+  const search = page.getByRole("searchbox", { name: /Search champions/ });
+  await expect(search).toBeFocused();
+  await search.fill("azir");
+  await page.keyboard.press("Enter");
+  await expect(status).toContainText("step 2 of 20");
+  await expect(page.getByRole("button", { name: "Azir, Banned by Cloud9 Kia this game" })).toBeDisabled();
+  // The toast offers Undo for the lock.
+  await expect(page.getByRole("status").filter({ hasText: "Banned Azir" })).toBeVisible();
+
+  // Leave the search box (Backspace there edits text), without clicking anything.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Backspace");
+  await expect(status).toContainText("step 1 of 20");
+  await expect(page.getByRole("button", { name: "Azir, Available" })).toBeEnabled();
+});
+
+test("deleting a scenario asks first and names what is lost", async ({ page, request }) => {
+  const created = await request.post("/api/scenarios", {
+    data: { name: "Delete me", oppTeamId: "47363", bestOf: 1, fearlessMode: "hard", ourSide: "blue", firstPick: "us" },
+  });
+  expect(created.status()).toBe(201);
+  await page.goto("/scenarios");
+  await page.getByRole("button", { name: "Delete Delete me" }).click();
+  const dialog = page.getByRole("dialog", { name: /Delete .Delete me./ });
+  await expect(dialog).toContainText("can't be undone");
+  await dialog.getByRole("button", { name: "Keep it" }).click();
+  await expect(page.getByRole("link", { name: "Delete me" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete Delete me" }).click();
+  await dialog.getByRole("button", { name: "Delete scenario" }).click();
+  await expect(page.getByRole("link", { name: "Delete me" })).toHaveCount(0);
+});
+
+test("icons are served locally and unknown ids 404", async ({ request }) => {
+  const missing = await request.get("/api/icons/not-a-champion");
+  expect(missing.status()).toBe(404);
+  const traversal = await request.get("/api/icons/..%2F..%2Fgrid.sqlite");
+  expect(traversal.status()).toBe(404);
+});
+
+test("a full game 1 draft can be locked by keyboard alone", async ({ page, request }) => {
+  const created = await request.post("/api/scenarios", {
+    data: { oppTeamId: "47363", bestOf: 1, fearlessMode: "hard", ourSide: "red", firstPick: "them" },
+  });
+  const { meta } = (await created.json()) as { meta: { id: string } };
+  await page.goto(`/war-room/${meta.id}`);
+  await page.locator("html[data-war-room-ready]").waitFor({ state: "attached" });
+  const status = page.locator("#draft-status");
+  await page.keyboard.press("ControlOrMeta+k");
+  // Type as fast as possible: 20 Enters without waiting. None may be dropped or doubled.
+  for (let step = 1; step <= 20; step += 1) await page.keyboard.press("Enter");
+  await expect(status).toContainText("draft complete");
+  await page.reload();
+  await expect(page.locator("#draft-status")).toContainText("draft complete");
+  const saved = await (await request.get(`/api/scenarios/${meta.id}`)).json();
+  expect(saved.series.games[0].actions.map((a: { seq: number }) => a.seq)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  await page.locator("html[data-war-room-ready]").waitFor({ state: "attached" });
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus-visible")).toHaveCount(1);
 });

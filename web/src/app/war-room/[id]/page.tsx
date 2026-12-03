@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { NotFoundState, Skeleton, handleDataError } from "@/components/States";
+import { NotFoundState, WarRoomSkeleton, handleDataError } from "@/components/States";
 import { WarRoom } from "@/components/WarRoom";
 import { warRoom } from "@/server/pageData";
 
 export default function WarRoomPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<Skeleton label="Loading war room" rows={8} />}>
+    <Suspense fallback={<WarRoomSkeleton />}>
       <WarRoomLoader params={params} />
     </Suspense>
   );

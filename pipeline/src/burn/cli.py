@@ -18,6 +18,7 @@ import typer
 
 from burn import doctor as doctor_mod
 from burn import guard as guard_mod
+from burn import icons as icons_mod
 from burn import scout as scout_mod
 from burn.config import REPO_ROOT, ConfigError, Settings, load_settings
 from burn.ingest import ingest as run_ingest
@@ -105,6 +106,26 @@ def guard(
             typer.echo(f"  {path}", err=True)
         raise typer.Exit(1)
     typer.echo("burn guard: clean")
+
+
+@app.command()
+def icons() -> None:
+    """Cache champion squares from Riot Data Dragon in .data/icons (needs network once)."""
+    settings = _settings(require_data=False)
+    if not settings.grid_db.is_file():
+        typer.echo("error: run `make ingest` first.", err=True)
+        raise typer.Exit(2)
+    try:
+        report = icons_mod.download_icons(settings.grid_db, settings.out_dir / "icons")
+    except (RuntimeError, ValueError, KeyError) as exc:
+        typer.echo(f"error: {exc}. The app keeps working with monogram tiles.", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(
+        f"Data Dragon {report.version}: {report.downloaded} downloaded, {report.cached} cached, "
+        f"{len(report.unmatched)} unmatched, {len(report.failed)} failed"
+    )
+    for name in report.unmatched:
+        typer.echo(f"  ! no Data Dragon match for {name} (monogram tile)", err=True)
 
 
 def main() -> None:  # pragma: no cover - console entry

@@ -1,32 +1,79 @@
 @import "tailwindcss";
 
-/* Semantic tokens. Dark by default (scrim rooms); the prep sheet prints light. */
+/*
+ * Design tokens. Components use these semantic names only, never raw colours.
+ * Dark by default (scrim rooms); `.theme-light` and print switch to light.
+ * Contrast: ink and muted text are >= 4.5:1 on surface and panel in both themes.
+ */
 @theme {
   --color-surface: #0b0d10;
   --color-panel: #12151a;
-  --color-panel-2: #181c22;
-  --color-line: #262b33;
+  --color-panel-2: #1a1e25;
+  --color-line: #2a3039;
   --color-ink: #e6e8eb;
-  --color-muted: #8b93a1;
-  --color-blue-side: #4aa3ff;
-  --color-red-side: #ff5c6c;
-  --color-ban: #e3a43a;
-  --color-locked: #4a505b;
+  --color-muted: #9aa3b2;
+  --color-blue-side: #5aaeff;
+  --color-red-side: #ff6b79;
+  --color-ban: #e8ad45;
+  --color-locked: #6b7280;
   --color-positive: #3ccf8e;
-  --color-negative: #ff7a7a;
+  --color-negative: #ff8585;
   --color-accent: #7cc4ff;
+  --color-on-accent: #0b0d10;
+
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.45);
 }
 
-html {
-  color-scheme: dark;
-}
+@layer base {
+  .theme-light {
+    --color-surface: #ffffff;
+    --color-panel: #f6f7f9;
+    --color-panel-2: #eceef2;
+    --color-line: #d5d9e0;
+    --color-ink: #14171c;
+    --color-muted: #555e6b;
+    --color-blue-side: #0a63c2;
+    --color-red-side: #c2253a;
+    --color-ban: #9a6000;
+    --color-locked: #6b7280;
+    --color-positive: #0d7a4c;
+    --color-negative: #b4232f;
+    --color-accent: #0a63c2;
+    --color-on-accent: #ffffff;
+    color-scheme: light;
+  }
 
-body {
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 .tabular {
@@ -35,11 +82,17 @@ body {
 
 @media print {
   html {
+    --color-surface: #ffffff;
+    --color-panel: #ffffff;
+    --color-panel-2: #f3f4f6;
+    --color-line: #c9ced6;
+    --color-ink: #111111;
+    --color-muted: #4b5563;
+    --color-blue-side: #0a63c2;
+    --color-red-side: #c2253a;
+    --color-ban: #8a5600;
+    --color-accent: #0a63c2;
     color-scheme: light;
-  }
-  body {
-    background: #fff;
-    color: #111;
   }
   .no-print {
     display: none !important;

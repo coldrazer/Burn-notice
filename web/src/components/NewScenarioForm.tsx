@@ -43,7 +43,7 @@ export function NewScenarioForm({ teams }: { teams: TeamOption[] }) {
     }
   }
 
-  const field = "mt-1 w-full rounded border border-line bg-surface px-2 py-2 text-sm";
+  const field = "mt-1 min-h-11 w-full rounded-md border border-line bg-surface px-2 text-sm";
   return (
     <form onSubmit={onSubmit} className="mt-4 space-y-3 text-sm">
       <label className="block">
@@ -102,7 +102,7 @@ export function NewScenarioForm({ teams }: { teams: TeamOption[] }) {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded bg-accent px-3 py-2 font-medium text-surface disabled:opacity-60"
+        className="min-h-11 w-full rounded-md bg-accent px-3 font-medium text-on-accent disabled:opacity-60"
       >
         {pending ? "Creating…" : "Open war room"}
       </button>

@@ -1,6 +1,7 @@
 # Burn Notice: one-command jobs. Run from the repo root.
 #   make setup     install Python (uv) and Node dependencies
 #   make ingest    build .data/grid.sqlite from the GRID starter clone
+#   make icons     cache champion icons from Riot Data Dragon (optional, online once)
 #   make dev       run the web app at http://127.0.0.1:3000
 #   make check     lint, typecheck, test and build everything, then guard the data
 #   make demo      production build, served at http://127.0.0.1:3000
@@ -16,7 +17,7 @@ export STL_DATA_DIR BURN_DATA_DIR OUR_TEAM_ID
 PY := cd pipeline && uv run
 WEB := cd web &&
 
-.PHONY: help setup ingest doctor scout guard dev build demo check check-pipeline check-web \
+.PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web \
         replay-check e2e clean
 
 help:
@@ -29,6 +30,9 @@ setup:
 
 ingest:
 	$(PY) burn ingest
+
+icons:
+	$(PY) burn icons
 
 doctor:
 	$(PY) burn doctor

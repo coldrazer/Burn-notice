@@ -54,7 +54,7 @@ async function Scout({ params, searchParams }: { params: Promise<{ teamId: strin
   const name = (id: string) => data.champions[id] ?? id;
   const pools = buildPools(data.poolRows, data.asOf);
   const patches = [...data.patches].sort(comparePatch).reverse();
-  const field = "rounded border border-line bg-surface px-2 py-1 text-sm";
+  const field = "min-h-11 rounded-md border border-line bg-surface px-2 text-sm";
 
   return (
     <div className="space-y-5">
@@ -101,10 +101,10 @@ async function Scout({ params, searchParams }: { params: Promise<{ teamId: strin
           Last N games
           <input name="last" type="number" min={1} max={500} defaultValue={filters.lastN ?? ""} className={`${field} ml-2 w-20`} />
         </label>
-        <button type="submit" className="rounded bg-accent px-3 py-1 font-medium text-surface">
+        <button type="submit" className="min-h-11 rounded-md bg-accent px-4 font-medium text-on-accent">
           Apply
         </button>
-        <Link href={`/scout/${data.team.id}`} className="text-muted hover:text-ink">
+        <Link href={`/scout/${data.team.id}`} className="flex min-h-11 items-center px-2 text-muted hover:text-ink">
           Reset
         </Link>
       </form>

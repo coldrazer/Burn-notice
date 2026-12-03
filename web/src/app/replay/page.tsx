@@ -41,7 +41,7 @@ async function ReplayList({ searchParams }: { searchParams: Search }) {
         <form method="get" className="ml-auto flex items-end gap-2 text-sm">
           <label>
             Team
-            <select name="team" defaultValue={teamValue} className="ml-2 rounded border border-line bg-surface px-2 py-1">
+            <select name="team" defaultValue={teamValue} className="ml-2 min-h-11 max-w-[60vw] rounded-md border border-line bg-surface px-2">
               <option value="all">All teams</option>
               {data.teams.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -50,7 +50,7 @@ async function ReplayList({ searchParams }: { searchParams: Search }) {
               ))}
             </select>
           </label>
-          <button type="submit" className="rounded border border-line px-3 py-1">
+          <button type="submit" className="min-h-11 rounded-md border border-line px-4">
             Show
           </button>
         </form>
@@ -104,8 +104,8 @@ async function ReplayList({ searchParams }: { searchParams: Search }) {
         </table>
       )}
       <nav aria-label="Pages" className="flex gap-3 text-sm">
-        {page > 0 && <Link href={pageHref(page - 1)}>← Newer</Link>}
-        {hasMore && <Link href={pageHref(page + 1)}>Older →</Link>}
+        {page > 0 && <Link className="flex min-h-11 items-center" href={pageHref(page - 1)}>← Newer</Link>}
+        {hasMore && <Link className="flex min-h-11 items-center" href={pageHref(page + 1)}>Older →</Link>}
       </nav>
     </div>
   );

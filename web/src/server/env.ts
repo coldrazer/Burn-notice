@@ -4,6 +4,7 @@ import { z } from "zod";
 const schema = z.object({
   BURN_DATA_DIR: z.string().min(1).optional(),
   BURN_APP_DB: z.string().min(1).optional(),
+  STL_DATA_DIR: z.string().optional(),
   OUR_TEAM_ID: z
     .string()
     .regex(/^\d+$/, "OUR_TEAM_ID must be a GRID team id (digits)")
@@ -14,6 +15,9 @@ export interface Env {
   dataDir: string;
   gridDb: string;
   appDb: string;
+  iconsDir: string;
+  /** The GRID starter clone; only used to notice that the data changed since ingest. */
+  stlDataDir: string;
   ourTeamId: string;
 }
 
@@ -27,14 +31,19 @@ export function env(): Env {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     throw new Error(`Invalid Burn Notice configuration: ${issues}`);
   }
+  // Paths in .env are relative to the repo root (web/..), the same as for the pipeline.
   // turbopackIgnore: these are runtime data paths, not files to trace into the build.
-  const dataDir = path.resolve(
-    /*turbopackIgnore: true*/ parsed.data.BURN_DATA_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "..", ".data"),
-  );
+  const repoRoot = path.resolve(/*turbopackIgnore: true*/ process.cwd(), "..");
+  const fromRoot = (p: string) => path.resolve(/*turbopackIgnore: true*/ repoRoot, p);
+  const dataDir = fromRoot(parsed.data.BURN_DATA_DIR || ".data");
   cached = {
     dataDir,
     gridDb: path.join(/*turbopackIgnore: true*/ dataDir, "grid.sqlite"),
-    appDb: path.resolve(/*turbopackIgnore: true*/ parsed.data.BURN_APP_DB ?? path.join(/*turbopackIgnore: true*/ dataDir, "app.sqlite")),
+    appDb: parsed.data.BURN_APP_DB
+      ? fromRoot(parsed.data.BURN_APP_DB)
+      : path.join(/*turbopackIgnore: true*/ dataDir, "app.sqlite"),
+    iconsDir: path.join(/*turbopackIgnore: true*/ dataDir, "icons"),
+    stlDataDir: fromRoot(parsed.data.STL_DATA_DIR || "../stl-hackathon-2026-grid-starter"),
     ourTeamId: parsed.data.OUR_TEAM_ID,
   };
   return cached;

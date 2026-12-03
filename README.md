@@ -17,6 +17,8 @@ games that can follow.
 - **Burn List:** Burn = Now + Denies − ½ Costs (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 - **Replay:** load any real series from the GRID data onto the board.
 - **Prep sheet:** a printable one-pager.
+- **Keyboard first:** ⌘/Ctrl K search, Enter locks the first match, Backspace undoes, 1–5 switch
+  games, Esc clears. Picks queue in order, so fast typing never drops one.
 
 Everything runs on your machine, offline after one ingest.
 
@@ -33,6 +35,7 @@ git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hacka
 git clone https://github.com/coldrazer/Burn-notice.git burn-notice && cd burn-notice
 make setup     # uv sync + npm ci
 make ingest    # builds .data/grid.sqlite (about 20 s cold, 2 s cached)
+make icons     # optional: champion icons from Riot Data Dragon (needs network once)
 make dev       # http://127.0.0.1:3000
 ```
 
@@ -44,6 +47,7 @@ If the data lives elsewhere, copy `.env.example` to `.env` and set `STL_DATA_DIR
 | Command | What it does |
 | --- | --- |
 | `make ingest` | Stream the GRID feeds into `.data/grid.sqlite` (cached per feed) |
+| `make icons` | Cache champion squares from Riot Data Dragon in `.data/icons` (monogram tiles without it) |
 | `make doctor` | Check the database: gaps, draft order, Fearless violations |
 | `make scout TEAM="Team Liquid Alienware"` | Markdown scouting report in the terminal |
 | `make guard` | Fail if licensed data is tracked or staged in git |

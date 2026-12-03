@@ -6,6 +6,7 @@
 import { io } from "next/cache";
 import { type ScoutFilters, type ScoutSummary, insights, summarize } from "@/domain/scout";
 import type { PlayerGameRow } from "@/domain/scoring";
+import { iconIds } from "./assets";
 import { gridDb } from "./db";
 import { env } from "./env";
 import {
@@ -40,6 +41,7 @@ export interface WarRoomBundle {
   asOf: string;
   scout: ScoutSummary;
   scoutInsights: string[];
+  iconIds: string[];
 }
 
 function teamRef(id: string): TeamRef {
@@ -87,6 +89,7 @@ export async function warRoom(id: string): Promise<WarRoomBundle | null> {
     asOf: buildInfo(grid).data_as_of ?? new Date(0).toISOString(),
     scout,
     scoutInsights: insights(scout, (cid) => nameOf.get(cid) ?? cid),
+    iconIds: [...iconIds()],
   };
 }
 
@@ -100,6 +103,7 @@ export interface ScoutPageData {
   champions: Record<string, string>;
   events: string[];
   patches: string[];
+  iconIds: string[];
 }
 
 export async function scoutPage(teamId: string, filters: ScoutFilters): Promise<ScoutPageData | null> {
@@ -121,6 +125,7 @@ export async function scoutPage(teamId: string, filters: ScoutFilters): Promise<
     champions: champs,
     events: [...new Set(games.map((g) => g.event))].sort(),
     patches: [...new Set(games.map((g) => g.patch).filter((p): p is string => Boolean(p)))],
+    iconIds: [...iconIds()],
   };
 }
 
