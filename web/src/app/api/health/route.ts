@@ -2,7 +2,7 @@ import { io } from "next/cache";
 import { GridMissingError, gridDb } from "@/server/db";
 import { buildInfo } from "@/server/gridQueries";
 import { json } from "@/server/http";
-import { listScenarios } from "@/server/scenarios";
+import { countScenarios } from "@/server/scenarios";
 
 export async function GET(): Promise<Response> {
   await io();
@@ -17,7 +17,7 @@ export async function GET(): Promise<Response> {
     return json({
       ok: true,
       grid: { builtAt: info.built_at, dataAsOf: info.data_as_of, sourceCommit: info.source_commit, ageHours, counts },
-      scenarios: listScenarios(1000).length,
+      scenarios: countScenarios(),
     });
   } catch (error) {
     if (error instanceof GridMissingError) return json({ ok: false, error: "no_data", message: error.message }, 503);

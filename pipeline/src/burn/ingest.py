@@ -11,6 +11,7 @@ never sees half a build.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
 import sqlite3
@@ -27,7 +28,7 @@ from typing import cast
 from burn.config import Settings
 from burn.extract import ROLE_BY_SLOT, ExtractError, XSeries, extract_series
 from burn.roles import infer_roles, majority_roles
-from burn.schema import SCHEMA, SCHEMA_VERSION
+from burn.schema import CHECKSUM_TABLES, SCHEMA, SCHEMA_VERSION
 
 CACHE_VERSION = 2
 
@@ -227,6 +228,8 @@ def ingest(
             count = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
             report.counts[table] = count
             info[f"count_{table}"] = str(count)
+        for table, digest in table_checksums(conn).items():
+            info[f"checksum_{table}"] = digest
         conn.executemany("INSERT INTO build_info(key, value) VALUES (?, ?)", info.items())
         conn.commit()
         fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
@@ -237,6 +240,19 @@ def ingest(
     os.replace(tmp_path, settings.grid_db)
     report.seconds = time.monotonic() - started
     return report
+
+
+def table_checksums(conn: sqlite3.Connection) -> dict[str, str]:
+    """SHA-256 over each table's rows in primary-key order: equal data gives equal digests."""
+    out: dict[str, str] = {}
+    for table in CHECKSUM_TABLES:
+        digest = hashlib.sha256()
+        cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+        order = ", ".join(cols)
+        for row in conn.execute(f"SELECT {order} FROM {table} ORDER BY {order}"):
+            digest.update(json.dumps(row, separators=(",", ":")).encode())
+        out[table] = digest.hexdigest()
+    return out
 
 
 def _write(

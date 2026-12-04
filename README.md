@@ -52,7 +52,8 @@ If the data lives elsewhere, copy `.env.example` to `.env` and set `STL_DATA_DIR
 | `make scout TEAM="Team Liquid Alienware"` | Markdown scouting report in the terminal |
 | `make guard` | Fail if licensed data is tracked or staged in git |
 | `make dev` / `make demo` | Dev server / production build, both on 127.0.0.1:3000 |
-| `make check` | ruff, mypy, pytest, Next build, tsc, ESLint, Vitest, then `burn guard` |
+| `make check` | ruff, mypy, pytest, Next build, tsc, ESLint, Vitest, schema drift, migration up/down/up, SCHEMA.md check, then `burn guard` |
+| `make seed` | Three realistic scenarios against real opponents (re-running replaces them) |
 | `make replay-check` | Replay every recorded series through the Fearless engine |
 | `make audit` | Recompute Scout numbers and a Burn List row in plain SQL and compare with the app |
 | `make verify SERIES=2953533` | Re-read one raw feed and compare its drafts with the database |

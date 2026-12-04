@@ -9,8 +9,9 @@ deadline Jan 12, 2027 11:00 AM PST.
 | 2 Debug & Self-Heal | Done (Dec 3, 2026) |
 | 3 UI/UX | Done (Dec 3, 2026) |
 | 4 Completeness Audit | Done (Dec 3, 2026) |
-| 5 Database Schema & Integrity | Next |
-| 6–8 | Not started |
+| 5 Database Schema & Integrity | Done (Dec 3, 2026) |
+| 6 Security, Data License & Abuse | Next |
+| 7–8 | Not started |
 
 ## Phase 1: Foundation & Core Build
 
@@ -76,6 +77,23 @@ See [AUDIT_COMPLETENESS.md](AUDIT_COMPLETENESS.md).
 One bug fixed: first picks were counted only at seq 7; drafts with a dropped action shift it
 (DEBUG_LOG #13).
 
+## Phase 5: Database Schema & Integrity
+
+See [SCHEMA.md](SCHEMA.md).
+
+| Command | Result |
+| --- | --- |
+| `make ingest` (cold vs cached) | Identical `checksum_*` for all 8 grid tables; new CHECKs and 15 indexes accept the real data |
+| `make migrate-check` | up → seed → down → up keeps every row, schema identical; down to empty and back; control shows plain Drizzle `migrate()` would delete 81 of 81 actions |
+| Upgrade of a real Phase 1–4 `app.sqlite` | 1 scenario, 2 games, 27 actions kept; migrations 1 → 2 |
+| `make drift-check` | OK; fails when `schema.ts` changes without a migration |
+| `make schema-check` | OK: 9 + 3 tables match SCHEMA.md |
+| `make e2e` | 9 passed, three runs in a row (adds repeat-pick 409 and cursor paging) |
+| `make seed` | Two real replays + one Bo5 in progress; re-running replaces them |
+
+Bug fixed before it shipped: the constraint migration would have wiped saved scenarios
+(DEBUG_LOG #14).
+
 ## Open issues
 
 - `npm audit`: 4 moderate findings, all in `drizzle-kit`'s dev-only esbuild; runtime
@@ -88,6 +106,4 @@ One bug fixed: first picks were counted only at seq 7; drafts with a dropped act
 
 ## Next action
 
-Phase 5 (Database Schema & Integrity): paste the Phase 5 prompt into Junie in PyCharm /
-DataGrip. Start with CHECK constraints and the missing indexes on grid.sqlite, then Drizzle
-down-migrations for app.sqlite.
+Phase 6 (Security, Data License & Abuse).

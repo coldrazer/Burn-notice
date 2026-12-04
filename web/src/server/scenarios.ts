@@ -136,8 +136,24 @@ export function getScenario(id: string): ScenarioView | null {
   return load(appDb(), id);
 }
 
-export function listScenarios(limit = 50): ScenarioListItem[] {
+export const SCENARIO_PAGE = 50;
+export const SCENARIO_PAGE_MAX = 200;
+
+export interface Page<T> {
+  items: T[];
+  /** Pass back to get the next (older) page; null on the last page. */
+  nextCursor: string | null;
+}
+
+/** Cursor = "updatedAt|id" of the last row; stable even when rows share a timestamp. */
+export function listScenarios(opts: { limit?: number; cursor?: string | null } = {}): Page<ScenarioListItem> {
+  const limit = Math.min(Math.max(1, opts.limit ?? SCENARIO_PAGE), SCENARIO_PAGE_MAX);
   const db = appDb();
+  let where = undefined;
+  if (opts.cursor) {
+    const [at, id] = opts.cursor.split("|");
+    if (at && id) where = sql`(${scenario.updatedAt} < ${at} OR (${scenario.updatedAt} = ${at} AND ${scenario.id} < ${id}))`;
+  }
   const rows = db
     .select({
       meta: scenario,
@@ -146,10 +162,19 @@ export function listScenarios(limit = 50): ScenarioListItem[] {
       themWins: sql<number>`(SELECT COUNT(*) FROM scenario_game g WHERE g.scenario_id = ${scenario.id} AND g.winner = 'them')`,
     })
     .from(scenario)
-    .orderBy(desc(scenario.updatedAt))
-    .limit(limit)
+    .where(where)
+    .orderBy(desc(scenario.updatedAt), desc(scenario.id))
+    .limit(limit + 1)
     .all();
-  return rows.map((r) => ({ ...r.meta, bestOf: r.meta.bestOf as BestOf, games: r.games, usWins: r.usWins, themWins: r.themWins }));
+  const items = rows
+    .slice(0, limit)
+    .map((r) => ({ ...r.meta, bestOf: r.meta.bestOf as BestOf, games: r.games, usWins: r.usWins, themWins: r.themWins }));
+  const last = items.at(-1);
+  return { items, nextCursor: rows.length > limit && last ? `${last.updatedAt}|${last.id}` : null };
+}
+
+export function countScenarios(): number {
+  return appDb().select({ n: sql<number>`COUNT(*)` }).from(scenario).get()?.n ?? 0;
 }
 
 export function createScenario(input: {

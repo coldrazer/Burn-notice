@@ -178,3 +178,56 @@ test("replaying Cloud9 Kia's longest 2026 series reproduces every recorded pick 
   expect(onBoard).toEqual(recorded);
   expect(onBoard.length).toBe(100); // 5 games x 20 actions
 });
+
+test("hard Fearless holds at the API: a repeat pick in game 2 is a 409 and writes nothing", async ({ request }) => {
+  const created = await request.post("/api/scenarios", {
+    data: { oppTeamId: "47363", bestOf: 3, fearlessMode: "hard", ourSide: "blue", firstPick: "us" },
+  });
+  const { meta } = (await created.json()) as { meta: { id: string } };
+  const grid = new Database(path.resolve(process.env.BURN_DATA_DIR ?? path.join(process.cwd(), "..", ".data"), "grid.sqlite"), {
+    readonly: true,
+  });
+  const ids = (grid.prepare("SELECT id FROM champion ORDER BY id LIMIT 20").all() as { id: string }[]).map((r) => r.id);
+  grid.close();
+  for (const [i, championId] of ids.entries()) {
+    const r = await request.post(`/api/scenarios/${meta.id}/actions`, { data: { gameNumber: 1, seq: i + 1, championId } });
+    expect(r.status()).toBe(200);
+  }
+  expect((await request.post(`/api/scenarios/${meta.id}/winner`, { data: { gameNumber: 1, winner: "us" } })).status()).toBe(200);
+  expect(
+    (await request.post(`/api/scenarios/${meta.id}/games`, { data: { gameNumber: 2, ourSide: "red", firstPick: "them" } })).status(),
+  ).toBe(201);
+  const pickedInGame1 = ids[6] ?? ""; // seq 7, our first pick
+  const repeat = await request.post(`/api/scenarios/${meta.id}/actions`, { data: { gameNumber: 2, seq: 1, championId: pickedInGame1 } });
+  expect(repeat.status()).toBe(409);
+  expect((await repeat.json()).error).toBe("fearless_locked");
+  const bannedInGame1 = ids[0] ?? "";
+  const reban = await request.post(`/api/scenarios/${meta.id}/actions`, { data: { gameNumber: 2, seq: 1, championId: bannedInGame1 } });
+  expect(reban.status()).toBe(200);
+  const view = await (await request.get(`/api/scenarios/${meta.id}`)).json();
+  expect(view.series.games[1].actions).toHaveLength(1);
+});
+
+test("scenario lists page with a stable cursor", async ({ request }) => {
+  for (let i = 0; i < 3; i += 1) {
+    await request.post("/api/scenarios", {
+      data: { name: `Page ${i}`, oppTeamId: "47363", bestOf: 1, fearlessMode: "hard", ourSide: "blue", firstPick: "us" },
+    });
+  }
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  for (let page = 0; page < 50; page += 1) {
+    const url: string = `/api/scenarios?limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+    const body = (await (await request.get(url)).json()) as { scenarios: { id: string }[]; nextCursor: string | null };
+    expect(body.scenarios.length).toBeLessThanOrEqual(2);
+    for (const s of body.scenarios) {
+      expect(seen.has(s.id)).toBe(false);
+      seen.add(s.id);
+    }
+    cursor = body.nextCursor;
+    if (!cursor) break;
+  }
+  const health = await (await request.get("/api/health")).json();
+  expect(seen.size).toBe(health.scenarios);
+  expect((await request.get("/api/scenarios?limit=5000")).status()).toBe(400);
+});

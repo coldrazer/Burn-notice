@@ -5,6 +5,7 @@
 #   make dev       run the web app at http://127.0.0.1:3000
 #   make check     lint, typecheck, test and build everything, then guard the data
 #   make demo      production build, served at http://127.0.0.1:3000
+#   make seed      three realistic scenarios against real opponents
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -18,7 +19,7 @@ PY := cd pipeline && uv run
 WEB := cd web &&
 
 .PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web \
-        replay-check audit verify e2e clean
+        check-db seed replay-check audit verify e2e clean
 
 help:
 	@grep -E '^#   make' Makefile | sed 's/^#   //'
@@ -53,7 +54,7 @@ build:
 demo: build
 	$(WEB) npm run start
 
-check: check-pipeline check-web guard
+check: check-pipeline check-web check-db guard
 
 check-pipeline:
 	$(PY) ruff check .
@@ -66,6 +67,14 @@ check-web:
 	$(WEB) npm run typecheck
 	$(WEB) npm run lint
 	$(WEB) npm test
+
+check-db:
+	$(WEB) npm run drift-check
+	$(WEB) npm run migrate-check
+	$(WEB) npm run schema-check
+
+seed:
+	$(WEB) npm run seed
 
 replay-check:
 	$(WEB) npm run replay-check

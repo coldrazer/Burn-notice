@@ -1,0 +1,325 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "96e480e1-6993-4fa2-abc9-5e28002e79fb",
+  "prevId": "eaba0d56-7d0c-4a16-86ce-4561131c416d",
+  "tables": {
+    "scenario": {
+      "name": "scenario",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "our_team_id": {
+          "name": "our_team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "opp_team_id": {
+          "name": "opp_team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "best_of": {
+          "name": "best_of",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fearless_mode": {
+          "name": "fearless_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_series_id": {
+          "name": "source_series_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "scenario_updated": {
+          "name": "scenario_updated",
+          "columns": [
+            "updated_at",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "scenario_name_len": {
+          "name": "scenario_name_len",
+          "value": "length(\"scenario\".\"name\") BETWEEN 1 AND 200"
+        },
+        "scenario_best_of": {
+          "name": "scenario_best_of",
+          "value": "\"scenario\".\"best_of\" IN (1, 3, 5)"
+        },
+        "scenario_fearless": {
+          "name": "scenario_fearless",
+          "value": "\"scenario\".\"fearless_mode\" IN ('hard', 'off')"
+        },
+        "scenario_teams_differ": {
+          "name": "scenario_teams_differ",
+          "value": "\"scenario\".\"our_team_id\" <> \"scenario\".\"opp_team_id\""
+        }
+      }
+    },
+    "scenario_action": {
+      "name": "scenario_action",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "scenario_id": {
+          "name": "scenario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scenario_game_id": {
+          "name": "scenario_game_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "team": {
+          "name": "team",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "champion_id": {
+          "name": "champion_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "scenario_action_seq": {
+          "name": "scenario_action_seq",
+          "columns": [
+            "scenario_game_id",
+            "seq"
+          ],
+          "isUnique": true
+        },
+        "scenario_action_scenario": {
+          "name": "scenario_action_scenario",
+          "columns": [
+            "scenario_id",
+            "seq"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "scenario_action_scenario_id_scenario_id_fk": {
+          "name": "scenario_action_scenario_id_scenario_id_fk",
+          "tableFrom": "scenario_action",
+          "tableTo": "scenario",
+          "columnsFrom": [
+            "scenario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scenario_action_scenario_game_id_scenario_game_id_fk": {
+          "name": "scenario_action_scenario_game_id_scenario_game_id_fk",
+          "tableFrom": "scenario_action",
+          "tableTo": "scenario_game",
+          "columnsFrom": [
+            "scenario_game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "scenario_action_seq_range": {
+          "name": "scenario_action_seq_range",
+          "value": "\"scenario_action\".\"seq\" BETWEEN 1 AND 20"
+        },
+        "scenario_action_kind": {
+          "name": "scenario_action_kind",
+          "value": "\"scenario_action\".\"kind\" IN ('ban', 'pick')"
+        },
+        "scenario_action_team": {
+          "name": "scenario_action_team",
+          "value": "\"scenario_action\".\"team\" IN ('us', 'them')"
+        }
+      }
+    },
+    "scenario_game": {
+      "name": "scenario_game",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "scenario_id": {
+          "name": "scenario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_number": {
+          "name": "game_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "our_side": {
+          "name": "our_side",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "first_pick": {
+          "name": "first_pick",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "winner": {
+          "name": "winner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "scenario_game_number": {
+          "name": "scenario_game_number",
+          "columns": [
+            "scenario_id",
+            "game_number"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "scenario_game_scenario_id_scenario_id_fk": {
+          "name": "scenario_game_scenario_id_scenario_id_fk",
+          "tableFrom": "scenario_game",
+          "tableTo": "scenario",
+          "columnsFrom": [
+            "scenario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "scenario_game_number_range": {
+          "name": "scenario_game_number_range",
+          "value": "\"scenario_game\".\"game_number\" BETWEEN 1 AND 5"
+        },
+        "scenario_game_side": {
+          "name": "scenario_game_side",
+          "value": "\"scenario_game\".\"our_side\" IN ('blue', 'red')"
+        },
+        "scenario_game_first_pick": {
+          "name": "scenario_game_first_pick",
+          "value": "\"scenario_game\".\"first_pick\" IN ('us', 'them')"
+        },
+        "scenario_game_winner": {
+          "name": "scenario_game_winner",
+          "value": "\"scenario_game\".\"winner\" IS NULL OR \"scenario_game\".\"winner\" IN ('us', 'them')"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

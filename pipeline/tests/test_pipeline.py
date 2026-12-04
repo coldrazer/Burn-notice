@@ -64,13 +64,51 @@ def test_ingest_builds_database(tmp_path: Path) -> None:
     assert not settings.grid_db.with_suffix(".sqlite.tmp").exists()
 
 
+def _checksums(db: Path) -> dict[str, str]:
+    conn = sqlite3.connect(db)
+    try:
+        return {
+            k: v
+            for k, v in conn.execute("SELECT key, value FROM build_info")
+            if k.startswith("checksum_")
+        }
+    finally:
+        conn.close()
+
+
 def test_ingest_is_idempotent_and_uses_cache(tmp_path: Path) -> None:
     data = build_data_dir(tmp_path / "data")
     settings = _settings(tmp_path, data)
     first = ingest(settings, jobs=1, progress=_quiet)
-    second = ingest(settings, jobs=1, progress=_quiet)
+    sums_first = _checksums(settings.grid_db)
+    second = ingest(settings, jobs=1, use_cache=False, progress=_quiet)
     assert first.counts == second.counts
-    assert second.cache_hits == 1
+    assert _checksums(settings.grid_db) == sums_first
+    assert len(sums_first) == 8
+    third = ingest(settings, jobs=1, progress=_quiet)
+    assert third.cache_hits == 1
+
+
+def test_schema_rejects_bad_rows(tmp_path: Path) -> None:
+    data = build_data_dir(tmp_path / "data")
+    settings = _settings(tmp_path, data)
+    ingest(settings, jobs=1, progress=_quiet)
+    conn = sqlite3.connect(settings.grid_db)
+    conn.execute("PRAGMA foreign_keys = ON")
+    bad = [
+        "INSERT INTO draft_action VALUES ('g-1', 21, 'ban', '100', 'c001')",
+        "INSERT INTO draft_action VALUES ('g-1', 1, 'ban', '100', 'c001')",
+        "INSERT INTO draft_action VALUES ('g-1', 0, 'swap', '100', 'c001')",
+        "INSERT INTO draft_action VALUES ('nope', 5, 'ban', '100', 'c001')",
+        "UPDATE game SET winner_team_id = '999' WHERE id = 'g-1'",
+        "UPDATE game SET red_team_id = blue_team_id WHERE id = 'g-1'",
+        "UPDATE player_pool SET wins = games + 1",
+        "UPDATE player_game SET role = 'carry'",
+    ]
+    for sql in bad:
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(sql)
+    conn.close()
 
 
 def test_doctor_clean_and_fearless_violation(tmp_path: Path) -> None:

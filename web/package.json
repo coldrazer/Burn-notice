@@ -13,7 +13,11 @@
     "replay-check": "tsx scripts/replay-check.ts",
     "db:generate": "drizzle-kit generate",
     "e2e": "playwright test",
-    "audit": "tsx scripts/audit.ts"
+    "audit": "tsx scripts/audit.ts",
+    "migrate-check": "tsx scripts/migrate-check.ts",
+    "seed": "tsx scripts/seed.ts",
+    "drift-check": "tsx scripts/drift-check.ts",
+    "schema-check": "tsx scripts/schema-check.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

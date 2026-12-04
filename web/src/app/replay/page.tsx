@@ -17,19 +17,18 @@ export default function Replay({ searchParams }: { searchParams: Search }) {
 async function ReplayList({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const teamParam = typeof sp.team === "string" ? sp.team : undefined;
-  const page = Math.max(0, Number.parseInt(typeof sp.page === "string" ? sp.page : "0", 10) || 0);
+  const cursorParam = typeof sp.after === "string" && /^[0-9T:.\-Z]+\|\d+$/.test(sp.after) ? sp.after : undefined;
   let data: Awaited<ReturnType<typeof replayPage>>;
   try {
     const defaultTeam = await ourTeamId();
     const teamId = teamParam === "all" ? undefined : teamParam && /^\d+$/.test(teamParam) ? teamParam : defaultTeam;
-    data = await replayPage({ teamId, page });
+    data = await replayPage({ teamId, cursor: cursorParam });
   } catch (error) {
     return handleDataError(error);
   }
-  const rows = data.series.slice(0, data.pageSize);
-  const hasMore = data.series.length > data.pageSize;
+  const rows = data.series;
   const teamValue = data.teamId ?? "all";
-  const pageHref = (p: number) => `/replay?team=${teamValue}&page=${p}`;
+  const olderHref = data.nextCursor ? `/replay?team=${teamValue}&after=${encodeURIComponent(data.nextCursor)}` : null;
 
   return (
     <div className="space-y-4">
@@ -104,8 +103,16 @@ async function ReplayList({ searchParams }: { searchParams: Search }) {
         </table>
       )}
       <nav aria-label="Pages" className="flex gap-3 text-sm">
-        {page > 0 && <Link className="flex min-h-11 items-center" href={pageHref(page - 1)}>← Newer</Link>}
-        {hasMore && <Link className="flex min-h-11 items-center" href={pageHref(page + 1)}>Older →</Link>}
+        {cursorParam && (
+          <Link className="flex min-h-11 items-center" href={`/replay?team=${teamValue}`}>
+            ← Newest
+          </Link>
+        )}
+        {olderHref && (
+          <Link className="flex min-h-11 items-center" href={olderHref}>
+            Older →
+          </Link>
+        )}
       </nav>
     </div>
   );

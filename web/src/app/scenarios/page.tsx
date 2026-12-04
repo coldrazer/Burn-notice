@@ -5,18 +5,22 @@ import { NewScenarioForm } from "@/components/NewScenarioForm";
 import { Skeleton, handleDataError } from "@/components/States";
 import { scenariosPage } from "@/server/pageData";
 
-export default function ScenariosPage() {
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+export default function ScenariosPage({ searchParams }: { searchParams: Search }) {
   return (
     <Suspense fallback={<Skeleton label="Loading scenarios" rows={6} />}>
-      <Scenarios />
+      <Scenarios searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Scenarios() {
+async function Scenarios({ searchParams }: { searchParams: Search }) {
+  const sp = await searchParams;
+  const cursor = typeof sp.after === "string" && /^[0-9T:.\-Z]+\|[0-9a-f-]{36}$/i.test(sp.after) ? sp.after : null;
   let data: Awaited<ReturnType<typeof scenariosPage>>;
   try {
-    data = await scenariosPage();
+    data = await scenariosPage(cursor);
   } catch (error) {
     return handleDataError(error);
   }
@@ -55,6 +59,18 @@ async function Scenarios() {
             ))}
           </ul>
         )}
+        <nav aria-label="Pages" className="mt-2 flex gap-3 text-sm">
+          {cursor && (
+            <Link className="flex min-h-11 items-center" href="/scenarios">
+              ← Newest
+            </Link>
+          )}
+          {data.nextCursor && (
+            <Link className="flex min-h-11 items-center" href={`/scenarios?after=${encodeURIComponent(data.nextCursor)}`}>
+              Older →
+            </Link>
+          )}
+        </nav>
       </section>
       <section aria-labelledby="new-heading" className="min-w-0 rounded-md border border-line bg-panel p-4">
         <h2 id="new-heading" className="font-semibold">

@@ -48,8 +48,9 @@ function teamRef(id: string): TeamRef {
   return { id, name: team(gridDb(), id)?.name ?? `Team ${id}` };
 }
 
-export async function scenariosPage(): Promise<{
+export async function scenariosPage(cursor?: string | null): Promise<{
   scenarios: ScenarioListItem[];
+  nextCursor: string | null;
   teams: TeamSummary[];
   us: TeamRef;
   names: Record<string, string>;
@@ -58,8 +59,10 @@ export async function scenariosPage(): Promise<{
   const grid = gridDb();
   const all = teams(grid);
   const { ourTeamId } = env();
+  const page = listScenarios({ cursor });
   return {
-    scenarios: listScenarios(),
+    scenarios: page.items,
+    nextCursor: page.nextCursor,
     teams: all.filter((t) => t.id !== ourTeamId),
     us: teamRef(ourTeamId),
     names: Object.fromEntries(all.map((t) => [t.id, t.name])),
@@ -129,21 +132,16 @@ export async function scoutPage(teamId: string, filters: ScoutFilters): Promise<
   };
 }
 
-export async function replayPage(opts: { teamId?: string; page: number }): Promise<{
+export async function replayPage(opts: { teamId?: string; cursor?: string }): Promise<{
   series: SeriesListItem[];
+  nextCursor: string | null;
   teams: TeamSummary[];
   teamId: string | undefined;
-  pageSize: number;
 }> {
   await io();
   const grid = gridDb();
-  const pageSize = 25;
-  return {
-    series: seriesList(grid, { teamId: opts.teamId, limit: pageSize + 1, offset: opts.page * pageSize }),
-    teams: teams(grid),
-    teamId: opts.teamId,
-    pageSize,
-  };
+  const page = seriesList(grid, { teamId: opts.teamId, limit: 25, cursor: opts.cursor });
+  return { series: page.items, nextCursor: page.nextCursor, teams: teams(grid), teamId: opts.teamId };
 }
 
 export async function ourTeamId(): Promise<string> {

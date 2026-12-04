@@ -9,6 +9,10 @@ import type { ScoutAction, ScoutGame } from "@/domain/scout";
 import type { PlayerGameRow } from "@/domain/scoring";
 
 export const ROLE_ORDER = ["top", "jungle", "mid", "bot", "support"] as const;
+/** Hard caps: the data has ~45 teams and ~170 champions; these only stop a runaway query. */
+export const MAX_TEAMS = 1000;
+export const MAX_CHAMPIONS = 1000;
+export const MAX_SERIES_PAGE = 100;
 
 export interface Champion {
   id: string;
@@ -68,7 +72,7 @@ export function buildInfo(db: Database): Record<string, string> {
 }
 
 export function champions(db: Database): Champion[] {
-  return db.prepare("SELECT id, name FROM champion ORDER BY name COLLATE NOCASE").all() as Champion[];
+  return db.prepare("SELECT id, name FROM champion ORDER BY name COLLATE NOCASE LIMIT ?").all(MAX_CHAMPIONS) as Champion[];
 }
 
 export function teams(db: Database): TeamSummary[] {
@@ -77,9 +81,9 @@ export function teams(db: Database): TeamSummary[] {
       `SELECT t.id, t.name, COUNT(g.id) AS games, MAX(g.started_at) AS lastPlayed
        FROM team t JOIN game g ON t.id IN (g.blue_team_id, g.red_team_id)
        WHERE g.finished = 1
-       GROUP BY t.id ORDER BY lastPlayed DESC`,
+       GROUP BY t.id ORDER BY lastPlayed DESC LIMIT ?`,
     )
-    .all() as TeamSummary[];
+    .all(MAX_TEAMS) as TeamSummary[];
 }
 
 export function team(db: Database, id: string): { id: string; name: string } | null {
@@ -154,11 +158,17 @@ export function scoutData(db: Database, teamId: string): { games: ScoutGame[]; a
   };
 }
 
+/** Newest first. Cursor = "scheduledStart|seriesId" of the last row of the previous page. */
 export function seriesList(
   db: Database,
-  opts: { teamId?: string; limit: number; offset: number },
-): SeriesListItem[] {
-  const where = opts.teamId ? "WHERE @team IN (s.team1_id, s.team2_id)" : "";
+  opts: { teamId?: string; limit: number; cursor?: string | null },
+): { items: SeriesListItem[]; nextCursor: string | null } {
+  const limit = Math.min(Math.max(1, opts.limit), MAX_SERIES_PAGE);
+  const [afterStart, afterId] = (opts.cursor ?? "").split("|");
+  const conditions = [opts.teamId ? "@team IN (s.team1_id, s.team2_id)" : "1 = 1"];
+  if (afterStart && afterId) {
+    conditions.push("(s.scheduled_start < @afterStart OR (s.scheduled_start = @afterStart AND s.id < @afterId))");
+  }
   const rows = db
     .prepare(
       `SELECT s.id, s.event, s.stage, s.scheduled_start AS scheduledStart, s.best_of AS bestOf,
@@ -170,14 +180,17 @@ export function seriesList(
        FROM series s
        LEFT JOIN team t1 ON t1.id = s.team1_id
        LEFT JOIN team t2 ON t2.id = s.team2_id
-       ${where}
-       ORDER BY s.scheduled_start DESC
-       LIMIT @limit OFFSET @offset`,
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY s.scheduled_start DESC, s.id DESC
+       LIMIT @limit`,
     )
-    .all({ team: opts.teamId ?? null, limit: opts.limit, offset: opts.offset }) as (Omit<SeriesListItem, "valid"> & {
-    valid: number;
-  })[];
-  return rows.map((r) => ({ ...r, valid: r.valid === 1 }));
+    .all({ team: opts.teamId ?? null, afterStart: afterStart ?? null, afterId: afterId ?? null, limit: limit + 1 }) as (Omit<
+    SeriesListItem,
+    "valid"
+  > & { valid: number })[];
+  const items = rows.slice(0, limit).map((r) => ({ ...r, valid: r.valid === 1 }));
+  const last = items.at(-1);
+  return { items, nextCursor: rows.length > limit && last ? `${last.scheduledStart}|${last.id}` : null };
 }
 
 export function replaySeries(db: Database, seriesId: string): ReplaySeries | null {
@@ -203,12 +216,4 @@ export function replaySeries(db: Database, seriesId: string): ReplaySeries | nul
     ...s,
     games: games.map(({ id, ...g }) => ({ ...g, actions: actionStmt.all(id) as ReplayGame["actions"] })),
   };
-}
-
-export function multiGameSeriesIds(db: Database): string[] {
-  return (
-    db
-      .prepare("SELECT series_id AS id FROM game GROUP BY series_id HAVING COUNT(*) > 1 ORDER BY series_id")
-      .all() as { id: string }[]
-  ).map((r) => r.id);
 }

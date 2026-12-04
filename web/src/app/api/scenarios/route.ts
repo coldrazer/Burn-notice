@@ -15,10 +15,21 @@ const createSchema = z.object({
   firstPick: z.enum(["us", "them"]),
 });
 
-export async function GET(): Promise<Response> {
+const listSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  cursor: z
+    .string()
+    .max(100)
+    .regex(/^[0-9T:.\-Z]+\|[0-9a-f-]{36}$/i)
+    .optional(),
+});
+
+export async function GET(request: Request): Promise<Response> {
   await io();
   try {
-    return json({ scenarios: listScenarios() });
+    const q = listSchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+    const page = listScenarios({ limit: q.limit, cursor: q.cursor });
+    return json({ scenarios: page.items, nextCursor: page.nextCursor });
   } catch (error) {
     return errorResponse(error);
   }
