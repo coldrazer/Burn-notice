@@ -91,6 +91,7 @@ if (!hooks.__burnNoticeExitHook) {
   process.once("exit", (code) => {
     const open = Boolean(handles.app);
     closeAll();
-    console.log(JSON.stringify({ ts: new Date().toISOString(), level: "info", msg: "shutdown", exitCode: code, closedAppDb: open }));
+    // Server only: CLI scripts (seed, backup) share this module and don't need the line.
+    if (process.env.NEXT_RUNTIME) console.log(JSON.stringify({ ts: new Date().toISOString(), level: "info", msg: "shutdown", exitCode: code, closedAppDb: open }));
   });
 }

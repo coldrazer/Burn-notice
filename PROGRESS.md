@@ -12,7 +12,7 @@ deadline Jan 12, 2027 11:00 AM PST.
 | 5 Database Schema & Integrity | Done (Dec 3, 2026) |
 | 6 Security, Data License & Abuse | Done (Dec 3, 2026) |
 | 7 Testing, Errors & Observability | Done (Dec 3, 2026) |
-| 8 Launch Gate | Next |
+| 8 Launch Gate | Done for the software (Dec 4, 2026); 3 submission P0s are the team's |
 
 ## Phase 1: Foundation & Core Build
 
@@ -144,14 +144,42 @@ absent.
 
 One bug fixed: DEBUG_LOG #16 (liveness vs readiness).
 
+## Phase 8: Launch Gate
+
+See [MVP_LAUNCH_AUDIT.md](MVP_LAUNCH_AUDIT.md). Verdict: **NO-GO to submit today, GO on the
+software**: zero code P0s; JetBrains use, a public repo and the video are open.
+
+**Added**
+
+- `make demo` (seeds if empty, prints the War Room link, checks the port), clean SIGTERM/SIGINT
+  shutdown (checkpoint + close, `shutdown` log), `make backup`, `make restore FILE=`,
+  `make db-down`, `make screenshots` (into git-ignored `.data/screenshots/`).
+- Pinned runtimes: `.nvmrc` (Node 22), `.python-version` (3.13), `engines` `>=22.12 <25`.
+- MIT `LICENSE` (code only; the data and Riot artwork are excluded).
+- Docs: [METHODOLOGY.md](METHODOLOGY.md), [TOOLS.md](TOOLS.md) (honest: JetBrains use not yet
+  recorded), `.junie/guidelines.md`, [VIDEO_PLAN.md](VIDEO_PLAN.md) (2:45 shot list),
+  [SUBMISSION.md](SUBMISSION.md) (Devpost draft; TEAM sections to write), README run, backup
+  and rollback sections.
+
+| Check | Result |
+| --- | --- |
+| Fresh clone → working War Room | about 75 s (setup 29 s, ingest 28 s cold, build 16 s, ready 0.55 s); all pages 200; tree clean |
+| Backup / restore / rollback | 190 → 0 → 190 actions; down + up keeps 190 |
+| SIGTERM | exit 143 in under 2 s; no WAL files left |
+| `make check` / `make e2e` | exit 0 / 18 passed, three runs in a row |
+
+One bug fixed: DEBUG_LOG #17 (busy port).
+
 ## Open issues
 
 - Pool Pressure and the Burn List use each team's *current* roster (latest game), also when
   replaying an older series.
 - Not-found pages render the not-found message with HTTP 200 (streamed inside Suspense).
-- `.idea` / `.junie` folders not yet committed: open the repo in PyCharm/WebStorm with Junie
-  for Phase 3 onward so the JetBrains workflow is recorded.
+- JetBrains tool use not yet recorded (P0-1 in MVP_LAUNCH_AUDIT.md); `.junie/guidelines.md`
+  is ready for Junie.
 
 ## Next action
 
-Phase 8 (Launch Gate).
+Team: build one user-facing change in WebStorm/PyCharm with Junie and record it in TOOLS.md
+(P0-1), make the repo public after `make guard` (P0-2), record and upload the video from
+VIDEO_PLAN.md (P0-3), then fill in the TEAM sections of SUBMISSION.md and submit by Jan 11.
