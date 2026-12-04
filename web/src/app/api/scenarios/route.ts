@@ -3,6 +3,7 @@ import { z } from "zod";
 import { gridDb } from "@/server/db";
 import { env } from "@/server/env";
 import { team } from "@/server/gridQueries";
+import { log, requestId } from "@/server/log";
 import { errorResponse, json, readJson } from "@/server/http";
 import { createScenario, listScenarios } from "@/server/scenarios";
 
@@ -31,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
     const page = listScenarios({ limit: q.limit, cursor: q.cursor });
     return json({ scenarios: page.items, nextCursor: page.nextCursor });
   } catch (error) {
-    return errorResponse(error);
+    return errorResponse(error, request);
   }
 }
 
@@ -56,8 +57,9 @@ export async function POST(request: Request): Promise<Response> {
       ourSide: input.ourSide,
       firstPick: input.firstPick,
     });
+    log.event("scenario_created", { requestId: requestId(request), scenarioId: view.meta.id, oppTeamId: opp.id, bestOf: input.bestOf });
     return json(view, 201);
   } catch (error) {
-    return errorResponse(error);
+    return errorResponse(error, request);
   }
 }

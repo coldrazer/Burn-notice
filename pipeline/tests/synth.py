@@ -107,20 +107,20 @@ def envelope(seq: int, events: list[dict[str, Any]]) -> bytes:
     return json.dumps(env, separators=(",", ":")).encode() + b"\n"
 
 
-def full_event(event_type: str, games: list[dict[str, Any]]) -> dict[str, Any]:
+def full_event(event_type: str, games: list[dict[str, Any]], valid: bool = True) -> dict[str, Any]:
     return {
         "id": event_type,
         "type": event_type,
         "actor": {"type": "series", "id": "9001"},
         "action": "x",
         "target": {"type": "series", "id": "9001"},
-        "seriesState": {"id": "9001", "format": "best-of-3", "valid": True, "games": games},
+        "seriesState": {"id": "9001", "format": "best-of-3", "valid": valid, "games": games},
         "seriesStateDelta": {},
         "includesFullState": True,
     }
 
 
-def write_feed(path: Path, sessions: list[list[list[dict[str, Any]]]]) -> None:
+def write_feed(path: Path, sessions: list[list[list[dict[str, Any]]]], valid: bool = True) -> None:
     """Each session is a list of full states to emit in order; each full state is the
     list of games it holds."""
     lines: list[bytes] = []
@@ -146,7 +146,7 @@ def write_feed(path: Path, sessions: list[list[list[dict[str, Any]]]]) -> None:
         )
         for games in full_states:
             seq += 1
-            lines.append(envelope(seq, [full_event("series-ended-game", games)]))
+            lines.append(envelope(seq, [full_event("series-ended-game", games, valid)]))
         seq += 1
         lines.append(
             envelope(seq, [{"id": "e", "type": "grid-ended-feed", "includesFullState": True}])
@@ -163,14 +163,20 @@ def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
         writer.writerows(rows)
 
 
-def build_data_dir(root: Path, *, repeat_pick: bool = False) -> Path:
+def build_data_dir(
+    root: Path, *, repeat_pick: bool = False, blank_name: bool = False, invalid: bool = False
+) -> Path:
     """Two-game series 9001: Alpha wins G1 (blue, first pick), Bravo wins G2 (Alpha red
     side with first pick). With repeat_pick, G2 reuses a G1 pick (breaks Fearless)."""
     g1 = game_state(1, "g-1", ALPHA, BRAVO, ALPHA[0], ALPHA[0], 1)
     g2 = game_state(2, "g-2", BRAVO, ALPHA, ALPHA[0], BRAVO[0], 21)
     if repeat_pick:
         g2["draftActions"][6]["draftable"] = dict(g1["draftActions"][6]["draftable"])
-    write_feed(root / "lol" / "events_9001_grid.jsonl.zst", [[[g1], [g1, g2]]])
+    if blank_name:
+        # GRID sometimes leaves a player's character empty; the draft still names it.
+        g1["teams"][0]["players"][0]["character"] = {}
+        g1["draftActions"][0]["draftable"]["name"] = ""
+    write_feed(root / "lol" / "events_9001_grid.jsonl.zst", [[[g1], [g1, g2]]], valid=not invalid)
 
     _write_csv(
         root / "lol" / "series.csv",

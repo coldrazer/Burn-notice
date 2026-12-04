@@ -234,3 +234,31 @@ test("scenario lists page with a stable cursor", async ({ request }) => {
   expect(seen.size).toBe(health.scenarios);
   expect((await request.get("/api/scenarios?limit=5000")).status()).toBe(400);
 });
+
+test("clicking a Fearless-locked champion does nothing and says why", async ({ page, request }) => {
+  const created = await request.post("/api/scenarios", {
+    data: { oppTeamId: "47363", bestOf: 3, fearlessMode: "hard", ourSide: "blue", firstPick: "us" },
+  });
+  const { meta } = (await created.json()) as { meta: { id: string } };
+  const grid = new Database(path.resolve(process.env.BURN_DATA_DIR ?? path.join(process.cwd(), "..", ".data"), "grid.sqlite"), {
+    readonly: true,
+  });
+  const champs = grid.prepare("SELECT id, name FROM champion ORDER BY id LIMIT 20").all() as { id: string; name: string }[];
+  grid.close();
+  for (const [i, c] of champs.entries()) {
+    await request.post(`/api/scenarios/${meta.id}/actions`, { data: { gameNumber: 1, seq: i + 1, championId: c.id } });
+  }
+  await request.post(`/api/scenarios/${meta.id}/winner`, { data: { gameNumber: 1, winner: "them" } });
+  await request.post(`/api/scenarios/${meta.id}/games`, { data: { gameNumber: 2, ourSide: "blue", firstPick: "us" } });
+
+  await page.goto(`/war-room/${meta.id}`);
+  await expect(page.locator("[data-war-room-ready]")).toBeAttached();
+  const picked = champs[6]?.name ?? "";
+  const tile = page.getByRole("button", { name: `${picked}, Locked: picked in game 1` });
+  await expect(tile).toBeDisabled();
+  await expect(tile).toHaveAttribute("title", `${picked}: Locked: picked in game 1`);
+  await tile.click({ force: true });
+  await expect(page.locator("#draft-status")).toContainText("step 1 of 20");
+  const view = await (await request.get(`/api/scenarios/${meta.id}`)).json();
+  expect(view.series.games[1].actions).toHaveLength(0);
+});

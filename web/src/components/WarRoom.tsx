@@ -29,6 +29,7 @@ import type { RosterPlayer } from "@/server/gridQueries";
 import type { WarRoomBundle } from "@/server/pageData";
 import { ApiError, postScenario } from "./api";
 import { BanGlyph, ChampIcon, LockGlyph } from "./ChampIcon";
+import { PanelBoundary } from "./PanelBoundary";
 
 interface Toast {
   id: number;
@@ -299,6 +300,7 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
             )}
           </nav>
 
+          <PanelBoundary name="Draft board">
           <Board
             game={shown}
             live={shown.gameNumber === game.gameNumber ? step?.seq : undefined}
@@ -306,6 +308,7 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
             nameOf={nameOf}
             icons={icons}
           />
+          </PanelBoundary>
 
           <section aria-label="Draft controls" className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-panel p-3 text-sm">
             <p id="draft-status" className="min-w-0 flex-1" role="status" aria-live="polite">
@@ -371,6 +374,7 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
           <p className="rounded-md border border-line bg-panel p-3 text-sm text-muted md:hidden">
             Read-only on a phone: the board, Burn List and pools are below. Draft on a tablet or laptop.
           </p>
+          <PanelBoundary name="Champions">
           <section aria-labelledby="champions-heading" className="hidden rounded-md border border-line bg-panel p-3 md:block">
             <div className="flex flex-wrap items-center gap-3">
               <h2 id="champions-heading" className="font-semibold">
@@ -446,9 +450,11 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
               </ul>
             )}
           </section>
+          </PanelBoundary>
         </div>
 
         <aside className="min-w-0 space-y-4">
+          <PanelBoundary name="Burn List">
           <section aria-labelledby="burn-heading" className="rounded-md border border-line bg-panel p-3">
             <h2 id="burn-heading" className="font-semibold">
               Burn List
@@ -517,8 +523,13 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
             )}
           </section>
 
-          <PoolPressure title={`Pool Pressure: ${bundle.them.name}`} roster={bundle.theirRoster} pools={theirPools} gone={futureGone} nameOf={nameOf} icons={icons} />
+          </PanelBoundary>
 
+          <PanelBoundary name="Pool Pressure">
+          <PoolPressure title={`Pool Pressure: ${bundle.them.name}`} roster={bundle.theirRoster} pools={theirPools} gone={futureGone} nameOf={nameOf} icons={icons} />
+          </PanelBoundary>
+
+          <PanelBoundary name="Scout">
           <section aria-labelledby="scout-heading" className="rounded-md border border-line bg-panel p-3 text-sm">
             <h2 id="scout-heading" className="font-semibold">
               Scout: {bundle.them.name}
@@ -558,7 +569,11 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
             </table>
           </section>
 
+          </PanelBoundary>
+
+          <PanelBoundary name="Our pools">
           <PoolPressure title={`Our pools: ${bundle.us.name}`} roster={bundle.ourRoster} pools={ourPools} gone={futureGone} nameOf={nameOf} icons={icons} />
+          </PanelBoundary>
         </aside>
       </div>
 

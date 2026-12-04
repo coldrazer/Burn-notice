@@ -11,8 +11,8 @@ deadline Jan 12, 2027 11:00 AM PST.
 | 4 Completeness Audit | Done (Dec 3, 2026) |
 | 5 Database Schema & Integrity | Done (Dec 3, 2026) |
 | 6 Security, Data License & Abuse | Done (Dec 3, 2026) |
-| 7 Testing, Errors & Observability | Next |
-| 8 Launch Gate | Not started |
+| 7 Testing, Errors & Observability | Done (Dec 3, 2026) |
+| 8 Launch Gate | Next |
 
 ## Phase 1: Foundation & Core Build
 
@@ -110,6 +110,40 @@ absent.
 | `make e2e` | 15 passed, three runs in a row |
 | `make check` | exit 0, zero warnings (22 pytest, 33 Vitest, build-scan, DB checks, guard with history) |
 
+## Phase 7: Testing, Errors & Observability
+
+**Added**
+
+- Integration tests on a real temp SQLite file, migrated with the real migrations (no mocked
+  SQL): `scenarios.test.ts` (create, stale-step 409, unknown champion, hard Fearless in the
+  write path, undo across games, winner rules, delete cascade, replay import and rejection,
+  cursor paging) and `migrations.test.ts` (up, idempotent, down/up keeps rows, missing down
+  file, a broken foreign key fails loudly).
+- `burn` CLI tests through Typer's `CliRunner`: every command's output and exit code
+  (missing data 2, unknown team 1, a Fearless violation 1, path-like series id 2), plus edge
+  fixtures for a blank champion name and an invalid (`valid: false`) series.
+- E2E failure paths: a second server with an empty data dir (`e2e/nodata.spec.ts`), and a
+  click on a Fearless-locked champion that writes nothing and shows the reason.
+- Error boundary on each War Room panel (Draft board, Champions, Burn List, Pool Pressure,
+  Scout, Our pools): one failing panel shows Retry, the rest keeps working.
+- Structured logs: the web server writes JSON lines with an `x-request-id` (set or validated by
+  `proxy.ts`, echoed in the response) and redacts secret-looking keys. Business events:
+  `scenario_created`, `action_locked`, `action_undone`, `game_won`, `game_advanced`,
+  `scenario_deleted`, `replay_loaded`, `sheet_viewed`, plus `request_denied`,
+  `request_refused`, `unhandled`. The CLI appends `ingest_*`, `series_failed`,
+  `doctor_finished`, `guard_finished`, `verify_finished` and `icons_finished` to
+  `.data/logs/burn.jsonl` with a per-run `run_id`.
+- `/api/live` (liveness) beside `/api/health` (readiness); `make coverage`.
+
+| Check | Result |
+| --- | --- |
+| `make check` | exit 0, zero warnings (26 pytest, 45 Vitest, build, typecheck, lint, DB checks, guard) |
+| `make e2e` | 18 passed, three runs in a row (two projects: `app` and `no-data`) |
+| `make coverage` | Domain branches 82.5% (gate 80%), lines 95.4%; `scenarios.ts` 100% lines, `migrations.ts` 100% lines; pipeline 85% with branches (gate 80%) |
+| Empty-catch scan | None; the one deliberate swallow (run log write) is commented |
+
+One bug fixed: DEBUG_LOG #16 (liveness vs readiness).
+
 ## Open issues
 
 - Pool Pressure and the Burn List use each team's *current* roster (latest game), also when
@@ -120,4 +154,4 @@ absent.
 
 ## Next action
 
-Phase 7 (Testing, Errors & Observability), then Phase 8 (Launch Gate).
+Phase 8 (Launch Gate).

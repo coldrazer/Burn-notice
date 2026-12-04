@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import subprocess
@@ -292,3 +293,84 @@ def test_pre_commit_hook_blocks_zst_and_sqlite(tmp_path: Path) -> None:
         assert name in result.stderr
         _git(repo, "reset", "-q")
         (repo / name).unlink()
+
+
+def test_blank_champion_names_and_invalid_series(tmp_path: Path) -> None:
+    data = build_data_dir(tmp_path / "data", blank_name=True, invalid=True)
+    settings = _settings(tmp_path, data)
+    report = ingest(settings, jobs=1, progress=_quiet)
+    assert report.failures == []
+    conn = sqlite3.connect(settings.grid_db)
+    assert conn.execute("SELECT valid FROM series").fetchone() == (0,)
+    # The blank-named draftable falls back to the champion list's name.
+    assert conn.execute("SELECT name FROM champion WHERE id = 'c001'").fetchone() == ("Champ001",)
+    missing = conn.execute("SELECT COUNT(*) FROM player_game WHERE champion_id IS NULL").fetchone()
+    assert missing == (1,)
+    result = doctor.run(conn)
+    assert result.unknown_player_champions == 1 and not result.has_errors
+
+
+class TestCli:
+    """The `burn` commands end to end on synthetic data, including exit codes and run logs."""
+
+    def _env(self, tmp_path: Path, data: Path) -> dict[str, str]:
+        return {
+            "STL_DATA_DIR": str(data),
+            "BURN_DATA_DIR": str(tmp_path / "out"),
+            "OUR_TEAM_ID": "100",
+        }
+
+    def test_ingest_doctor_scout_verify_and_log(self, tmp_path: Path) -> None:
+        from typer.testing import CliRunner
+
+        from burn.cli import app
+
+        data = build_data_dir(tmp_path / "data")
+        env = self._env(tmp_path, data)
+        runner = CliRunner()
+        r = runner.invoke(app, ["ingest", "--jobs", "1"], env=env)
+        assert r.exit_code == 0, r.output
+        assert "Built" in r.output and "draft_action" in r.output
+        r = runner.invoke(app, ["doctor"], env=env)
+        assert r.exit_code == 0 and "Result: OK" in r.output
+        r = runner.invoke(app, ["scout", "Alpha"], env=env)
+        assert r.exit_code == 0 and "# Scouting: Alpha" in r.output
+        r = runner.invoke(app, ["scout", "Nobody"], env=env)
+        assert r.exit_code == 1
+        r = runner.invoke(app, ["scout", "x" * 81], env=env)
+        assert r.exit_code == 2
+        r = runner.invoke(app, ["verify", "9001"], env=env)
+        assert r.exit_code == 0 and "Result: OK" in r.output
+        r = runner.invoke(app, ["verify", "../etc"], env=env)
+        assert r.exit_code == 2
+        log_lines = (tmp_path / "out" / "logs" / "burn.jsonl").read_text().splitlines()
+        events = [json.loads(line)["event"] for line in log_lines]
+        assert events[:2] == ["ingest_started", "ingest_finished"]
+        assert "doctor_finished" in events and "verify_finished" in events
+        assert len({json.loads(line)["run_id"] for line in log_lines}) == 1
+
+    def test_doctor_fails_on_fearless_violation(self, tmp_path: Path) -> None:
+        from typer.testing import CliRunner
+
+        from burn.cli import app
+
+        data = build_data_dir(tmp_path / "data", repeat_pick=True)
+        env = self._env(tmp_path, data)
+        runner = CliRunner()
+        assert runner.invoke(app, ["ingest", "--jobs", "1"], env=env).exit_code == 0
+        r = runner.invoke(app, ["doctor"], env=env)
+        assert r.exit_code == 1 and "picked in games" in r.output
+
+    def test_missing_data_and_database_give_clear_errors(self, tmp_path: Path) -> None:
+        from typer.testing import CliRunner
+
+        from burn.cli import app
+
+        env = {"STL_DATA_DIR": str(tmp_path / "missing"), "BURN_DATA_DIR": str(tmp_path / "out")}
+        runner = CliRunner()
+        r = runner.invoke(app, ["ingest"], env=env)
+        assert r.exit_code == 2 and "GRID data not found" in r.output
+        r = runner.invoke(app, ["doctor"], env=env)
+        assert r.exit_code == 2 and "make ingest" in r.output
+        r = runner.invoke(app, ["ingest"], env={**env, "OUR_TEAM_ID": "abc"})
+        assert r.exit_code == 2 and "OUR_TEAM_ID" in r.output

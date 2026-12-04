@@ -19,6 +19,7 @@ import typer
 from burn import doctor as doctor_mod
 from burn import guard as guard_mod
 from burn import icons as icons_mod
+from burn import log as log_mod
 from burn import scout as scout_mod
 from burn.config import REPO_ROOT, ConfigError, Settings, load_settings
 from burn.extract import extract_series
@@ -54,7 +55,26 @@ def ingest(
 ) -> None:
     """Rebuild .data/grid.sqlite from the GRID starter clone."""
     settings = _settings()
+    log = log_mod.for_dir(settings.out_dir)
+    log.event(
+        "ingest_started",
+        jobs=jobs,
+        cache=not no_cache,
+        limit=limit,
+        data_dir=str(settings.data_dir),
+    )
     report = run_ingest(settings, jobs=jobs, use_cache=not no_cache, limit=limit)
+    for series_id, error in report.failures:
+        log.event("series_failed", series_id=series_id, error=error)
+    log.event(
+        "ingest_finished",
+        seconds=round(report.seconds, 2),
+        series_ok=report.series_ok,
+        series_total=report.series_total,
+        cache_hits=report.cache_hits,
+        games_skipped=len(report.skipped_games),
+        **{f"count_{k}": v for k, v in report.counts.items()},
+    )
     typer.echo(
         f"Built {settings.grid_db} in {report.seconds:.1f}s "
         f"({report.series_ok}/{report.series_total} series, {report.cache_hits} from cache)"
@@ -73,6 +93,13 @@ def doctor() -> None:
     settings = _settings(require_data=False)
     with _open_grid(settings) as conn:
         result = doctor_mod.run(conn)
+    log_mod.for_dir(settings.out_dir).event(
+        "doctor_finished",
+        ok=not result.has_errors,
+        fearless_violations=len(result.fearless_violations),
+        order_anomalies=len(result.order_violations),
+        incomplete_drafts=len(result.games_incomplete_draft),
+    )
     typer.echo(doctor_mod.render(result))
     if result.has_errors:
         raise typer.Exit(1)
@@ -114,6 +141,9 @@ def guard(
     problems = guard_mod.check(repo)
     if history:
         problems += [f"{p} (in git history)" for p in guard_mod.check_history(repo)]
+    log_mod.for_dir(load_settings(require_data=False).out_dir).event(
+        "guard_finished", ok=not problems, history=history, problems=len(problems)
+    )
     if problems:
         typer.echo("burn guard: licensed data must not be committed:", err=True)
         for path in problems:
@@ -152,6 +182,9 @@ def verify(
                 f"  game {game['number']}: feed {len(expected)} actions, db {len(stored)}: "
                 + ("match" if same else "MISMATCH")
             )
+    log_mod.for_dir(settings.out_dir).event(
+        "verify_finished", series_id=series, games=len(raw["games"]), mismatches=mismatches
+    )
     typer.echo("Result: OK" if mismatches == 0 else f"Result: {mismatches} game(s) differ")
     if mismatches:
         raise typer.Exit(1)
@@ -169,6 +202,14 @@ def icons() -> None:
     except (RuntimeError, ValueError, KeyError) as exc:
         typer.echo(f"error: {exc}. The app keeps working with monogram tiles.", err=True)
         raise typer.Exit(1) from exc
+    log_mod.for_dir(settings.out_dir).event(
+        "icons_finished",
+        version=report.version,
+        downloaded=report.downloaded,
+        cached=report.cached,
+        unmatched=len(report.unmatched),
+        failed=len(report.failed),
+    )
     typer.echo(
         f"Data Dragon {report.version}: {report.downloaded} downloaded, {report.cached} cached, "
         f"{len(report.unmatched)} unmatched, {len(report.failed)} failed"

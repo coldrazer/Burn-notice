@@ -18,7 +18,7 @@ export STL_DATA_DIR BURN_DATA_DIR OUR_TEAM_ID
 PY := cd pipeline && uv run
 WEB := cd web &&
 
-.PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web \
+.PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web coverage \
         check-db hooks seed replay-check audit verify e2e clean
 
 help:
@@ -95,6 +95,10 @@ verify:
 e2e: build
 	$(WEB) npx playwright test
 
+coverage: ## Coverage reports: pipeline (branch) and web domain + store (domain gate: 80% branches)
+	$(PY) pytest --cov=burn --cov-branch --cov-report=term --cov-fail-under=80
+	$(WEB) npx vitest run --coverage
+
 clean:
-	rm -rf web/.next web/test-results web/playwright-report pipeline/.pytest_cache \
+	rm -rf web/.next web/test-results web/playwright-report pipeline/.pytest_cache pipeline/.coverage web/coverage \
 	       pipeline/.mypy_cache pipeline/.ruff_cache

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DraftError } from "@/domain/fearless";
 import { GridMissingError } from "./db";
+import { log, requestId } from "./log";
 import { ConflictError, NotFoundError, ReplayError } from "./scenarios";
 
 export const scenarioIdSchema = z.string().uuid();
@@ -37,7 +38,11 @@ export async function readJson<T>(request: Request, schema: z.ZodType<T>): Promi
   return schema.parse(body);
 }
 
-export function errorResponse(error: unknown): Response {
+export function errorResponse(error: unknown, request?: Request): Response {
+  const rid = request ? requestId(request) : "none";
+  if (request && !(error instanceof Error && error.name === "Error")) {
+    log.info("request_refused", { requestId: rid, reason: error instanceof Error ? error.name : "unknown", path: new URL(request.url).pathname });
+  }
   if (error instanceof z.ZodError) {
     const message = error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ");
     return json({ error: "invalid_input", message }, 400);
@@ -50,7 +55,7 @@ export function errorResponse(error: unknown): Response {
     return json({ error: "replay_unavailable", message: error.message, problems: error.problems }, 422);
   }
   if (error instanceof GridMissingError) return json({ error: "no_data", message: error.message }, 503);
-  // Details go to the server log only; the client gets a generic message.
-  console.error(JSON.stringify({ level: "error", msg: "unhandled", error: String(error), stack: error instanceof Error ? error.stack : undefined }));
-  return json({ error: "internal", message: "Something went wrong." }, 500);
+  // Details go to the server log only; the client gets a generic message and the request id.
+  log.error("unhandled", { requestId: rid, error: String(error), stack: error instanceof Error ? error.stack : undefined });
+  return json({ error: "internal", message: `Something went wrong (request ${rid}).` }, 500);
 }

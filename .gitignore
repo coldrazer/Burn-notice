@@ -41,3 +41,7 @@ blob-report/
 .idea/workspace.xml
 .idea/shelf/
 .idea/dataSources.local.xml
+
+# coverage output
+.coverage
+coverage/

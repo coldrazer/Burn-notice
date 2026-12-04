@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { knownChampions } from "@/server/db";
+import { log, requestId } from "@/server/log";
 import { errorResponse, json, readJson, scenarioIdSchema } from "@/server/http";
 import { lockChampion } from "@/server/scenarios";
 
@@ -13,8 +14,11 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   try {
     const id = scenarioIdSchema.parse((await ctx.params).id);
     const input = await readJson(request, lockSchema);
-    return json(lockChampion(id, input, knownChampions()));
+    const view = lockChampion(id, input, knownChampions());
+    const action = view.series.games.at(-1)?.actions.at(-1);
+    log.event("action_locked", { requestId: requestId(request), scenarioId: id, game: input.gameNumber, seq: input.seq, kind: action?.kind, team: action?.team });
+    return json(view);
   } catch (error) {
-    return errorResponse(error);
+    return errorResponse(error, request);
   }
 }

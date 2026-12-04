@@ -11,7 +11,9 @@ export default defineConfig({
     isolate: false,
     coverage: {
       provider: "v8",
-      include: ["src/domain/**/*.ts"],
+      include: ["src/domain/**/*.ts", "src/server/scenarios.ts", "src/server/migrations.ts"],
+      reporter: ["text", "text-summary"],
+      thresholds: { "src/domain/**": { branches: 80, lines: 90 } },
       exclude: ["src/**/*.test.ts"],
     },
   },

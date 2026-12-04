@@ -2,6 +2,7 @@ import { z } from "zod";
 import { gridDb } from "@/server/db";
 import { env } from "@/server/env";
 import { replaySeries, team } from "@/server/gridQueries";
+import { log, requestId } from "@/server/log";
 import { errorResponse, json, readJson } from "@/server/http";
 import { NotFoundError, createFromRecorded } from "@/server/scenarios";
 
@@ -27,8 +28,9 @@ export async function POST(request: Request): Promise<Response> {
       bestOf: series.bestOf,
       games: series.games,
     });
+    log.event("replay_loaded", { requestId: requestId(request), scenarioId: view.meta.id, seriesId: series.id, games: view.series.games.length });
     return json(view, 201);
   } catch (error) {
-    return errorResponse(error);
+    return errorResponse(error, request);
   }
 }

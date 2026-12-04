@@ -4,6 +4,7 @@ import { PrintButton } from "@/components/PrintButton";
 import { DRAFT_ORDER, type GameState, type Who, futureUnavailable, planningContext, score } from "@/domain/fearless";
 import { pct, rateText } from "@/domain/scout";
 import { buildPools, burnList, poolPressure } from "@/domain/scoring";
+import { log } from "@/server/log";
 import { warRoom } from "@/server/pageData";
 
 export default function SheetPage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,6 +32,7 @@ async function Sheet({ params }: { params: Promise<{ id: string }> }) {
     return handleDataError(error);
   }
   if (!b) return <NotFoundState what="Scenario" />;
+  log.event("sheet_viewed", { scenarioId: id, games: b.view.series.games.length });
   const series = b.view.series;
   const names = new Map(b.champions.map((c) => [c.id, c.name]));
   const nameOf = (cid: string) => names.get(cid) ?? cid;
