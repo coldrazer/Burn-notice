@@ -66,3 +66,31 @@ export function appDb(): AppOrm {
   handles.app = { sqlite, orm, file };
   return orm;
 }
+
+/**
+ * Close both databases on exit. `next start` turns SIGTERM/SIGINT into `process.exit`, which
+ * fires this synchronously: the WAL is checkpointed and the -wal/-shm files are removed, so a
+ * stopped app leaves a single self-contained app.sqlite.
+ */
+export function closeAll(): void {
+  handles.grid?.db.close();
+  handles.grid = undefined;
+  if (handles.app) {
+    try {
+      handles.app.sqlite.pragma("wal_checkpoint(TRUNCATE)");
+    } finally {
+      handles.app.sqlite.close();
+      handles.app = undefined;
+    }
+  }
+}
+
+const hooks = globalThis as unknown as { __burnNoticeExitHook?: boolean };
+if (!hooks.__burnNoticeExitHook) {
+  hooks.__burnNoticeExitHook = true;
+  process.once("exit", (code) => {
+    const open = Boolean(handles.app);
+    closeAll();
+    console.log(JSON.stringify({ ts: new Date().toISOString(), level: "info", msg: "shutdown", exitCode: code, closedAppDb: open }));
+  });
+}

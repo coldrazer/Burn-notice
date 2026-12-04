@@ -18,7 +18,11 @@
     "seed": "tsx scripts/seed.ts",
     "drift-check": "tsx scripts/drift-check.ts",
     "schema-check": "tsx scripts/schema-check.ts",
-    "build-scan": "tsx scripts/build-scan.ts"
+    "build-scan": "tsx scripts/build-scan.ts",
+    "backup": "tsx scripts/backup.ts backup",
+    "restore": "tsx scripts/backup.ts restore",
+    "db:down": "tsx scripts/migrate-down.ts",
+    "demo-prep": "tsx scripts/demo-prep.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
@@ -45,7 +49,7 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12 <25"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {

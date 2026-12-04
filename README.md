@@ -24,7 +24,8 @@ Everything runs on your machine, offline after one ingest.
 
 ## Quick start
 
-You need `git`, [uv](https://docs.astral.sh/uv/) and Node.js 22+.
+About five minutes on a laptop. You need `git`, [uv](https://docs.astral.sh/uv/) and Node.js 22
+(`.nvmrc`); uv installs Python 3.13 (`.python-version`) by itself.
 
 ```bash
 mkdir hackathon && cd hackathon
@@ -36,8 +37,11 @@ git clone https://github.com/coldrazer/Burn-notice.git burn-notice && cd burn-no
 make setup     # uv sync + npm ci + pre-commit data guard
 make ingest    # builds .data/grid.sqlite (about 20 s cold, 2 s cached)
 make icons     # optional: champion icons from Riot Data Dragon (needs network once)
-make dev       # http://127.0.0.1:3000
+make demo      # production build, seeded with 3 scenarios, prints the War Room link
 ```
+
+`make dev` runs the hot-reloading dev server instead. Both listen on `127.0.0.1:3000` only;
+Ctrl+C stops the server cleanly (it checkpoints and closes the scenario database).
 
 If the data lives elsewhere, copy `.env.example` to `.env` and set `STL_DATA_DIR`.
 `OUR_TEAM_ID` defaults to Cloud9 Kia (`47351`).
@@ -58,12 +62,45 @@ If the data lives elsewhere, copy `.env.example` to `.env` and set `STL_DATA_DIR
 | `make replay-check` | Replay every recorded series through the Fearless engine |
 | `make audit` | Recompute Scout numbers and a Burn List row in plain SQL and compare with the app |
 | `make verify SERIES=2953533` | Re-read one raw feed and compare its drafts with the database |
-| `make e2e` | Playwright end-to-end loop (needs `make ingest` first) |
+| `make e2e` | Playwright end-to-end: the loop, failure paths, security (needs `make ingest` first) |
+| `make coverage` | Coverage reports; fails under 80% (pipeline) or 80% domain branches (web) |
+| `make backup` / `make restore FILE=…` | Copy saved scenarios to `.data/backups/`, or restore one (stop the app first) |
+| `make db-down` | Roll the scenario database back one migration (before checking out an older release) |
+| `make screenshots` | Capture the main screens into `.data/screenshots/` from a running server |
 
 On Linux without Playwright's bundled browser, run e2e with
 `PW_CHROME_PATH=/usr/bin/google-chrome make e2e`.
 
+## Running it
+
+This is a local tool: one coach, one laptop, no accounts. There is no hosted deployment; the
+GRID license doesn't allow putting the data on a server. To run a release:
+
+1. `git checkout <tag>` then `make setup && make ingest && make demo`.
+2. Health: `curl 127.0.0.1:3000/api/live` (process up) and `/api/health` (data loaded; 503
+   `no_data` before `make ingest`).
+3. Logs: the server prints one JSON line per event with an `x-request-id`; the CLI appends to
+   `.data/logs/burn.jsonl` with a `run_id`.
+
+**Backups.** `make backup` before upgrading. `grid.sqlite` needs none: `make ingest` rebuilds
+it from the data repo.
+
+**Rollback.** Stop the app, `make backup`, then `make db-down` once for each migration the
+older release doesn't have (see `web/drizzle/meta/_journal.json`), `git checkout <older tag>`,
+`make setup && make demo`. If anything goes wrong, `make restore FILE=.data/backups/<file>`.
+Both paths are tested: see [MVP_LAUNCH_AUDIT.md](MVP_LAUNCH_AUDIT.md).
+
+## More
+
+- [METHODOLOGY.md](METHODOLOGY.md): the approach, the scoring model and how it was validated
+- [ARCHITECTURE.md](ARCHITECTURE.md), [SCHEMA.md](SCHEMA.md): how it's built
+- [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md), [DEBUG_LOG.md](DEBUG_LOG.md),
+  [AUDIT_COMPLETENESS.md](AUDIT_COMPLETENESS.md), [MVP_LAUNCH_AUDIT.md](MVP_LAUNCH_AUDIT.md)
+- [TOOLS.md](TOOLS.md): which tools built which parts
+
 ## Data and license
+
+The code is MIT-licensed ([LICENSE](LICENSE)).
 
 Match data is provided by [GRID](https://grid.gg) through the hackathon's starter repo and
 is licensed only for building and judging hackathon projects. This repo never contains it:

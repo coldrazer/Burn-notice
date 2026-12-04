@@ -19,7 +19,7 @@ PY := cd pipeline && uv run
 WEB := cd web &&
 
 .PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web coverage \
-        check-db hooks seed replay-check audit verify e2e clean
+        check-db hooks seed replay-check audit verify e2e clean backup restore db-down screenshots
 
 help:
 	@grep -E '^#   make' Makefile | sed 's/^#   //'
@@ -56,8 +56,19 @@ dev:
 build:
 	$(WEB) npm run build
 
-demo: build
-	$(WEB) npm run start
+demo: build ## Production build, seeded if empty, at http://127.0.0.1:3000 (Ctrl+C stops it cleanly)
+	$(WEB) npm run demo-prep
+	$(WEB) exec npm run start
+
+backup: ## Copy app.sqlite (saved scenarios) to .data/backups/
+	$(WEB) npm run backup
+
+restore: ## Restore app.sqlite from FILE=<backup> (stop the app first)
+	@test -n "$(FILE)" || (echo 'usage: make restore FILE=.data/backups/app-....sqlite' && exit 2)
+	$(WEB) npm run restore -- "$(abspath $(FILE))"
+
+db-down: ## Roll app.sqlite back one migration (make backup first; stop the app first)
+	$(WEB) npm run db:down
 
 check: check-pipeline check-web check-db guard
 
@@ -94,6 +105,9 @@ verify:
 
 e2e: build
 	$(WEB) npx playwright test
+
+screenshots: ## Capture main screens into .data/screenshots (git-ignored) from a server on :3000
+	$(WEB) npx tsx scripts/screenshots.ts
 
 coverage: ## Coverage reports: pipeline (branch) and web domain + store (domain gate: 80% branches)
 	$(PY) pytest --cov=burn --cov-branch --cov-report=term --cov-fail-under=80
