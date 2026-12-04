@@ -17,7 +17,8 @@
     "migrate-check": "tsx scripts/migrate-check.ts",
     "seed": "tsx scripts/seed.ts",
     "drift-check": "tsx scripts/drift-check.ts",
-    "schema-check": "tsx scripts/schema-check.ts"
+    "schema-check": "tsx scripts/schema-check.ts",
+    "build-scan": "tsx scripts/build-scan.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
@@ -45,5 +46,10 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }

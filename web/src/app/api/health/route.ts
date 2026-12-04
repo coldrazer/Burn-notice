@@ -21,6 +21,7 @@ export async function GET(): Promise<Response> {
     });
   } catch (error) {
     if (error instanceof GridMissingError) return json({ ok: false, error: "no_data", message: error.message }, 503);
-    return json({ ok: false, error: "internal", message: String(error) }, 500);
+    console.error(JSON.stringify({ level: "error", msg: "health check failed", error: String(error) }));
+    return json({ ok: false, error: "internal", message: "Health check failed; see the server log." }, 500);
   }
 }

@@ -47,7 +47,8 @@ test("create, draft game 1, advance, reload, Fearless locks hold", async ({ page
   const locked = page.getByRole("button", { name: `${firstPick}, Locked: picked in game 1` });
   await expect(locked).toBeDisabled();
 
-  // State survives a reload.
+  // State survives a reload (once every save has landed).
+  await expect(page.locator("#save-state")).toHaveText("All saved");
   await page.reload();
   await expect(page.getByRole("button", { name: /^Game 1/ })).toContainText("(W)");
   await expect(page.locator("#draft-status")).toContainText("step 1 of 20");
@@ -140,6 +141,8 @@ test("a full game 1 draft can be locked by keyboard alone", async ({ page, reque
   // Type as fast as possible: 20 Enters without waiting. None may be dropped or doubled.
   for (let step = 1; step <= 20; step += 1) await page.keyboard.press("Enter");
   await expect(status).toContainText("draft complete");
+  // The board updates at once; saves finish behind it. Reload only once they have.
+  await expect(page.locator("#save-state")).toHaveText("All saved");
   await page.reload();
   await expect(page.locator("#draft-status")).toContainText("draft complete");
   const saved = await (await request.get(`/api/scenarios/${meta.id}`)).json();

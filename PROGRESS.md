@@ -10,8 +10,9 @@ deadline Jan 12, 2027 11:00 AM PST.
 | 3 UI/UX | Done (Dec 3, 2026) |
 | 4 Completeness Audit | Done (Dec 3, 2026) |
 | 5 Database Schema & Integrity | Done (Dec 3, 2026) |
-| 6 Security, Data License & Abuse | Next |
-| 7–8 | Not started |
+| 6 Security, Data License & Abuse | Done (Dec 3, 2026) |
+| 7 Testing, Errors & Observability | Next |
+| 8 Launch Gate | Not started |
 
 ## Phase 1: Foundation & Core Build
 
@@ -94,10 +95,23 @@ See [SCHEMA.md](SCHEMA.md).
 Bug fixed before it shipped: the constraint migration would have wiped saved scenarios
 (DEBUG_LOG #14).
 
+## Phase 6: Security, Data License & Abuse
+
+See [SECURITY_FINDINGS.md](SECURITY_FINDINGS.md): 16 findings, every high fixed or verified
+absent.
+
+| Check | Result |
+| --- | --- |
+| `burn guard` (paths + contents) / `--history` | Clean; pre-commit hook blocks real `.zst` and `.sqlite` commits (pytest) |
+| `make build-scan` | No GRID data in `.next` (203 needles); a planted leak is caught |
+| Reachability | 127.0.0.1 answers; the network address refuses |
+| `e2e/security.spec.ts` | Foreign Host 421; cross-site 403; `text/plain`/form 415; 413 over 16 KB; strict schemas; headers; zero CSP violations in the War Room |
+| `npm audit` / `pip-audit` | 0 / no known vulnerabilities |
+| `make e2e` | 15 passed, three runs in a row |
+| `make check` | exit 0, zero warnings (22 pytest, 33 Vitest, build-scan, DB checks, guard with history) |
+
 ## Open issues
 
-- `npm audit`: 4 moderate findings, all in `drizzle-kit`'s dev-only esbuild; runtime
-  dependencies have 0. Track in Phase 6.
 - Pool Pressure and the Burn List use each team's *current* roster (latest game), also when
   replaying an older series.
 - Not-found pages render the not-found message with HTTP 200 (streamed inside Suspense).
@@ -106,4 +120,4 @@ Bug fixed before it shipped: the constraint migration would have wiped saved sce
 
 ## Next action
 
-Phase 6 (Security, Data License & Abuse).
+Phase 7 (Testing, Errors & Observability), then Phase 8 (Launch Gate).

@@ -5,7 +5,7 @@ import { recordWinner } from "@/server/scenarios";
 const winnerSchema = z.object({
   gameNumber: z.number().int().min(1).max(5),
   winner: z.enum(["us", "them"]),
-});
+}).strict();
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   try {

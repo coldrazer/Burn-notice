@@ -85,6 +85,9 @@ def scout(
     event: Annotated[str | None, typer.Option(help="Only events containing this text")] = None,
 ) -> None:
     """Print a Markdown scouting report for one team."""
+    if not 1 <= len(team.strip()) <= 80 or (event is not None and len(event) > 80):
+        typer.echo("error: team and --event must be 1-80 characters", err=True)
+        raise typer.Exit(2)
     settings = _settings(require_data=False)
     with _open_grid(settings) as conn:
         try:
@@ -98,15 +101,27 @@ def scout(
 @app.command()
 def guard(
     repo: Annotated[Path, typer.Option(help="Repository to check")] = REPO_ROOT,
+    history: Annotated[bool, typer.Option("--history", help="Also scan every commit")] = False,
+    install_hook: Annotated[
+        bool, typer.Option("--install-hook", help="Install as the git pre-commit hook")
+    ] = False,
 ) -> None:
-    """Fail if any tracked or staged file looks like licensed GRID data."""
+    """Fail if any tracked or staged file is, or looks like, licensed GRID data."""
+    if install_hook:
+        hook = guard_mod.install_hook(repo)
+        typer.echo(f"burn guard: pre-commit hook installed at {hook}")
+        return
     problems = guard_mod.check(repo)
+    if history:
+        problems += [f"{p} (in git history)" for p in guard_mod.check_history(repo)]
     if problems:
         typer.echo("burn guard: licensed data must not be committed:", err=True)
         for path in problems:
             typer.echo(f"  {path}", err=True)
+        if history:
+            typer.echo("  History needs rewriting (git filter-repo) before sharing.", err=True)
         raise typer.Exit(1)
-    typer.echo("burn guard: clean")
+    typer.echo("burn guard: clean" + (" (including history)" if history else ""))
 
 
 @app.command()

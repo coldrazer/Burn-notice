@@ -6,7 +6,7 @@ const gameSchema = z.object({
   gameNumber: z.number().int().min(2).max(5),
   ourSide: z.enum(["blue", "red"]),
   firstPick: z.enum(["us", "them"]),
-});
+}).strict();
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   try {

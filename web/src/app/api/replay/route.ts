@@ -5,7 +5,7 @@ import { replaySeries, team } from "@/server/gridQueries";
 import { errorResponse, json, readJson } from "@/server/http";
 import { NotFoundError, createFromRecorded } from "@/server/scenarios";
 
-const replaySchema = z.object({ seriesId: z.string().regex(/^\d+$/) });
+const replaySchema = z.object({ seriesId: z.string().regex(/^\d{1,12}$/) }).strict();
 
 /** Load a real series from the GRID data onto a new board. */
 export async function POST(request: Request): Promise<Response> {

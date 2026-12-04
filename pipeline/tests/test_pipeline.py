@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -8,7 +10,7 @@ import pytest
 from burn import doctor, scout
 from burn.config import ConfigError, Settings, check_data_dir, read_dotenv
 from burn.extract import extract_series
-from burn.guard import is_forbidden
+from burn.guard import check, check_history, install_hook, is_forbidden, looks_like_data
 from burn.icons import download_icons, match, normalise
 from burn.ingest import ingest
 from burn.roles import best_assignment, infer_roles
@@ -229,3 +231,64 @@ def test_download_icons_offline_with_fake_getter(tmp_path: Path) -> None:
     assert report.downloaded == 40 and report.unmatched == []
     again = download_icons(settings.grid_db, tmp_path / "icons", getter=getter, progress=_quiet)
     assert again.cached == 40 and again.downloaded == 0
+
+
+def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+def _repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "t@example.com")
+    _git(repo, "config", "user.name", "t")
+    (repo / "ok.py").write_text("print('ok')\n")
+    _git(repo, "add", "ok.py")
+    _git(repo, "commit", "-q", "-m", "init")
+    return repo
+
+
+def test_guard_sniffs_renamed_data() -> None:
+    assert looks_like_data(b"SQLite format 3\x00...", "notes.txt")
+    assert looks_like_data(b"\x28\xb5\x2f\xfd....", "backup.bin")
+    feed = b'{"events":[{"seriesStateDelta":{},"includesFullState":false}]}'
+    assert looks_like_data(feed, "dump.txt")
+    assert not looks_like_data(feed, "src/extract.py")  # our code names the fields
+
+
+def test_guard_blocks_staged_data_and_scans_history(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / "copy.txt").write_bytes(b"SQLite format 3\x00" + bytes(100))
+    _git(repo, "add", "copy.txt")
+    assert check(repo) == ["copy.txt (contents look like GRID data)"]
+    _git(repo, "reset", "-q")
+    (repo / "copy.txt").unlink()
+    assert check(repo) == []
+    (repo / "x.zst").write_bytes(b"x")
+    _git(repo, "add", "x.zst")
+    _git(repo, "commit", "-q", "--no-verify", "-m", "oops")
+    _git(repo, "rm", "-q", "x.zst")
+    _git(repo, "commit", "-q", "-m", "remove")
+    assert check(repo) == []
+    assert check_history(repo) == ["x.zst"]
+
+
+def test_pre_commit_hook_blocks_zst_and_sqlite(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    hook = install_hook(repo)
+    assert hook.is_file() and os.access(hook, os.X_OK)
+    # Point the hook at this checkout's pipeline so it runs the real `burn guard`.
+    hook.write_text(
+        "#!/bin/sh\n"
+        f'cd "{Path(__file__).resolve().parents[1]}" && '
+        f'exec uv run --quiet burn guard --repo "{repo}"\n'
+    )
+    for name in ("feed.zst", "grid.sqlite"):
+        (repo / name).write_bytes(b"data")
+        _git(repo, "add", name)
+        result = _git(repo, "commit", "-m", f"add {name}")
+        assert result.returncode != 0, result.stdout + result.stderr
+        assert name in result.stderr
+        _git(repo, "reset", "-q")
+        (repo / name).unlink()

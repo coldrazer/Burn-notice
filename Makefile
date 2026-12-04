@@ -19,7 +19,7 @@ PY := cd pipeline && uv run
 WEB := cd web &&
 
 .PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web \
-        check-db seed replay-check audit verify e2e clean
+        check-db hooks seed replay-check audit verify e2e clean
 
 help:
 	@grep -E '^#   make' Makefile | sed 's/^#   //'
@@ -28,6 +28,8 @@ help:
 setup:
 	cd pipeline && uv sync
 	$(WEB) npm ci
+	$(PY) burn guard --install-hook
+	$(WEB) npm audit --omit=dev --audit-level=moderate
 
 ingest:
 	$(PY) burn ingest
@@ -43,7 +45,10 @@ scout:
 	$(PY) burn scout "$(TEAM)"
 
 guard:
-	$(PY) burn guard
+	$(PY) burn guard --history
+
+hooks:
+	$(PY) burn guard --install-hook
 
 dev:
 	$(WEB) npm run dev
@@ -64,6 +69,7 @@ check-pipeline:
 
 check-web:
 	$(WEB) npm run build
+	$(WEB) npm run build-scan
 	$(WEB) npm run typecheck
 	$(WEB) npm run lint
 	$(WEB) npm test

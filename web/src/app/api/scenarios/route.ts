@@ -13,7 +13,7 @@ const createSchema = z.object({
   fearlessMode: z.enum(["hard", "off"]).default("hard"),
   ourSide: z.enum(["blue", "red"]),
   firstPick: z.enum(["us", "them"]),
-});
+}).strict();
 
 const listSchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),

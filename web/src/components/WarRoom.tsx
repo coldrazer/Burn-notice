@@ -207,6 +207,16 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
       canUndo: true,
     });
 
+  // Leaving while saves are queued would drop them: ask the browser to warn first.
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+
   // Keyboard: Cmd/Ctrl+K search · Backspace undo · 1-5 switch games · Esc clears search.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -324,6 +334,14 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
                 </button>
               </>
             )}
+            <span
+              id="save-state"
+              data-saving={busy ? "true" : "false"}
+              aria-live="polite"
+              className={`text-xs ${busy ? "text-ban" : "text-muted"}`}
+            >
+              {busy ? `Saving… (${inflight})` : "All saved"}
+            </span>
             <button type="button" onClick={undoLast} disabled={!canUndo} aria-keyshortcuts="Backspace" className={`${button} border border-line`}>
               Undo
             </button>

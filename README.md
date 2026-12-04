@@ -33,7 +33,7 @@ git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hacka
 (cd stl-hackathon-2026-grid-starter && git sparse-checkout set lol meta)
 # 2. This repo
 git clone https://github.com/coldrazer/Burn-notice.git burn-notice && cd burn-notice
-make setup     # uv sync + npm ci
+make setup     # uv sync + npm ci + pre-commit data guard
 make ingest    # builds .data/grid.sqlite (about 20 s cold, 2 s cached)
 make icons     # optional: champion icons from Riot Data Dragon (needs network once)
 make dev       # http://127.0.0.1:3000
@@ -50,7 +50,8 @@ If the data lives elsewhere, copy `.env.example` to `.env` and set `STL_DATA_DIR
 | `make icons` | Cache champion squares from Riot Data Dragon in `.data/icons` (monogram tiles without it) |
 | `make doctor` | Check the database: gaps, draft order, Fearless violations |
 | `make scout TEAM="Team Liquid Alienware"` | Markdown scouting report in the terminal |
-| `make guard` | Fail if licensed data is tracked or staged in git |
+| `make guard` | Fail if licensed data is tracked, staged or anywhere in git history (paths and file contents) |
+| `make hooks` | Install `burn guard` as the git pre-commit hook (`make setup` does this) |
 | `make dev` / `make demo` | Dev server / production build, both on 127.0.0.1:3000 |
 | `make check` | ruff, mypy, pytest, Next build, tsc, ESLint, Vitest, schema drift, migration up/down/up, SCHEMA.md check, then `burn guard` |
 | `make seed` | Three realistic scenarios against real opponents (re-running replaces them) |
