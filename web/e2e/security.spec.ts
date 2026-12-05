@@ -74,3 +74,36 @@ test("the War Room runs under the CSP with no violations", async ({ page, reques
   await expect(page.locator("#draft-status")).toContainText("step 2 of 20");
   expect(violations.filter((v) => /Content Security Policy|Refused to/i.test(v))).toEqual([]);
 });
+
+test("missing scenarios and teams answer 404 with a way back", async ({ page, request }) => {
+  for (const url of ["/war-room/00000000-0000-4000-8000-000000000000", "/sheet/not-a-uuid", "/scout/99999999", "/nope"]) {
+    const res = await request.get(url);
+    expect(res.status(), url).toBe(404);
+  }
+  await page.goto("/war-room/00000000-0000-4000-8000-000000000000");
+  await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to scenarios" }).click();
+  await expect(page).toHaveURL(/\/scenarios$/);
+});
+
+test("undo from a stale view is refused and changes nothing", async ({ request }) => {
+  const created = await request.post("/api/scenarios", {
+    data: { oppTeamId: "47363", bestOf: 3, fearlessMode: "hard", ourSide: "blue", firstPick: "us" },
+  });
+  const { meta } = (await created.json()) as { meta: { id: string } };
+  const champion = "eaea6b00-a13f-3241-a356-04d7882fb128"; // present in the GRID champion list
+  const locked = await request.post(`/api/scenarios/${meta.id}/actions`, { data: { gameNumber: 1, seq: 1, championId: champion } });
+  expect(locked.status()).toBe(200);
+  const stale = await request.post(`/api/scenarios/${meta.id}/undo`, {
+    data: { expect: { gameNumber: 1, actions: 0, winner: null } },
+  });
+  expect(stale.status()).toBe(409);
+  const view = await (await request.get(`/api/scenarios/${meta.id}`)).json();
+  expect(view.series.games[0].actions).toHaveLength(1);
+  const fresh = await request.post(`/api/scenarios/${meta.id}/undo`, {
+    data: { expect: { gameNumber: 1, actions: 1, winner: null } },
+  });
+  expect(fresh.status()).toBe(200);
+  const missing = await request.post(`/api/scenarios/${meta.id}/undo`, { data: {} });
+  expect(missing.status()).toBe(400);
+});

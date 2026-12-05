@@ -45,7 +45,8 @@ async function Sheet({ params }: { params: Promise<{ id: string }> }) {
         ourPools,
         theirPools,
         available: new Set(b.champions.map((c) => c.id).filter((cid) => !plan.unavailable.has(cid))),
-        gamesLeft: plan.gamesLeft,
+        futureOpen: new Set(b.champions.map((c) => c.id).filter((cid) => !futureUnavailable(series).has(cid))),
+        futureGames: plan.expectedFutureGames,
         nameOf,
         limit: 10,
       })

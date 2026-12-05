@@ -23,6 +23,8 @@ nothing high is open.
 | 14 | Path traversal on `/api/icons/[id]` | — | Verified absent | The id must match a UUID pattern and be listed in the icon index before any file is read. E2E: `..%2F..%2Fgrid.sqlite` → 404 |
 | 15 | Outbound calls at runtime | — | Verified absent | The app makes none; only `burn icons` calls Riot Data Dragon (fixed host, 10 s timeout, 2 retries) |
 | 16 | Secrets | — | None needed | `.env` holds only `STL_DATA_DIR`, `BURN_DATA_DIR`, `OUR_TEAM_ID`; `.env*` is git-ignored except `.env.example` |
+| 17 | Host allowlist accepted `Host: [::1]<anything>` (full audit, Dec 5) | Low | Fixed | Not reachable from a browser (not a valid URL host), so no rebinding path; the whole header is now matched (`isLocalHost`, `proxy.test.ts`) |
+| 18 | Stale or concurrent undo removed actions the client never saw | Low | Fixed | Undo carries the expected game state; mismatch → 409, nothing changes (DEBUG_LOG #19) |
 
 **Not applicable:** sign-in rate limits, sessions, cookies and HSTS. There are no accounts,
 and the app is served over plain HTTP on loopback only.

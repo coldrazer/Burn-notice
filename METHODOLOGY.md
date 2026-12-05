@@ -36,11 +36,21 @@ burns the most of what the opponent needs in the games still to come?**
    weight(game)  = 0.5 ^ (days before the data's as-of date / 90)     recency, 90-day half-life
    comfort(p, c) = Σ weight × (0.5 + (wins + 2.5) / (games + 5))     volume × shrunk win rate
 
-   Now(c)    = our best player's comfort on c                         value of the pick itself
-   Denies(c) = Σ opponent comfort on c × games that can still follow  what it burns for them
-   Costs(c)  = Σ our comfort on c × games that can still follow       what it burns for us
-   Burn(c)   = Now + Denies − ½ × Costs
+   k         = games expected after this one (each a coin flip from the current score)
+   best_k(p) = sum of player p's k most comfortable open champions
+   Now(c)    = our best player's comfort on c                     value of the pick itself
+   Denies(c) = Σ opponents: best_k(p) − best_k(p without c)      what it burns for them
+   Costs(c)  = Σ us:        best_k(p) − best_k(p without c)      what it burns for us
+   Burn(c)   = Now + Denies − Costs
    ```
+
+   Under Fearless a player needs one champion per remaining game, so what a pick burns is how
+   much it shrinks a player's usable pool: a pillar of a shallow pool burns a lot, one of many
+   barely anything. Future games count by how likely the series reaches them (a Bo5 from
+   0–0 lasts 4.125 games on average). An earlier version multiplied the opponents' total
+   comfort by the maximum games left; in game 1 of a Bo5 its #1 pick was a champion our
+   player barely plays. With the change, 7 of the top 10 are among our 10 most comfortable
+   picks (before: 1).
 
    **Pool Pressure** shows, per opponent player, the share of their top-8 comfort still open:
    you can watch a support's pool collapse across a Bo5.
@@ -53,7 +63,7 @@ burns the most of what the opponent needs in the games still to come?**
 | Check | What it proves |
 | --- | --- |
 | `make replay-check` | Every real series replays through the Fearless engine with 0 violations |
-| `make audit` | Scout numbers and a Burn List row, recomputed in plain SQL, match the app |
+| `make audit` | Scout numbers and the Burn List top row (whole pools in plain SQL, pool loss and expected games recomputed separately) match the app |
 | `make verify SERIES=…` | One raw feed re-read from scratch matches the database game by game |
 | `make doctor` | Draft order, gaps and Fearless checks on the built database |
 | E2E replay test | Loading a real Bo5 onto the board reproduces all 100 recorded picks and bans |

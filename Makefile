@@ -19,7 +19,8 @@ PY := cd pipeline && uv run
 WEB := cd web &&
 
 .PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web coverage \
-        check-db hooks seed replay-check audit verify e2e clean backup restore db-down screenshots
+        check-db hooks seed replay-check audit verify e2e clean backup restore db-down screenshots \
+        drift-check migrate-check schema-check build-scan
 
 help:
 	@grep -E '^#   make' Makefile | sed 's/^#   //'
@@ -85,10 +86,19 @@ check-web:
 	$(WEB) npm run lint
 	$(WEB) npm test
 
-check-db:
+check-db: drift-check migrate-check schema-check
+
+drift-check: ## Fail if web/src/server/schema.ts changed without a migration
 	$(WEB) npm run drift-check
+
+migrate-check: ## Migrations up -> down -> up on seeded data keep every row
 	$(WEB) npm run migrate-check
+
+schema-check: ## SCHEMA.md matches both live database schemas
 	$(WEB) npm run schema-check
+
+build-scan: ## No GRID data in the production build output (run after make build)
+	$(WEB) npm run build-scan
 
 seed:
 	$(WEB) npm run seed

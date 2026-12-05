@@ -9,7 +9,22 @@ series the Burn List ranks picks mostly by what the opponents like, not by what 
 (F1). The launch blockers in [MVP_LAUNCH_AUDIT.md](MVP_LAUNCH_AUDIT.md) (JetBrains use, public
 repo, video) are unchanged.
 
-## Findings
+## Status: all findings fixed (Dec 5, 2026)
+
+| # | Fix | Verified by |
+| --- | --- | --- |
+| F1, F2 | Denies and Costs are each player's loss in best-k comfort over the games *expected* to follow (coin-flip games from the current score; 0 without Fearless, which was also being charged). Burn = Now + Denies − Costs. LYON game 1: the top 10 now holds 7 of our 10 most comfortable picks (was 1); median Now 4.3 (was 1.8) | 6 new unit tests; `make audit` recomputes the top row from SQL pools and checks 3.125 expected games against the closed form; DEBUG_LOG #18 |
+| F3 | Undo sends the game state it expects; a mismatch answers 409 and changes nothing. Undo is optimistic in the client, so repeated Backspace still chains | Store test and E2E; DEBUG_LOG #19 |
+| F4 | `make drift-check`, `migrate-check`, `schema-check`, `build-scan` are standalone targets | Each runs on its own |
+| F5 | The whole Host header must name this machine | `proxy.test.ts` (12 lookalikes); probe: `[::1]evil.com` → 421 |
+| F6, F7 | The proxy 404s pages for missing scenarios and teams before streaming; styled `not-found` page with a link back | E2E (4 URLs → 404, link works); axe clean |
+| F8 | Hidden h2 on the draft board | axe clean on every page, light/dark × 1440/390 px |
+| F9 | Scout query starts from the team's games via the per-side indexes: median 7.8 → 1.8 ms, same rows for all 45 teams | Benchmark over all teams |
+| F10 | `BURN_APP_DB`, `BASE_URL` in `.env.example` | — |
+
+After the fixes: `make check` exit 0, E2E 20/20 three runs in a row, coverage domain branches 84.1%.
+
+## Findings (as audited)
 
 | # | Severity | Finding | Evidence | Suggested fix |
 | --- | --- | --- | --- | --- |

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DRAFT_ORDER, DraftError } from "@/domain/fearless";
+import { DRAFT_ORDER, DraftError, undoExpectation } from "@/domain/fearless";
 import type { RecordedGame } from "@/domain/replay";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "burn-it-"));
@@ -36,6 +36,12 @@ function create(bestOf: 1 | 3 | 5 = 3) {
     ourSide: "blue",
     firstPick: "us",
   });
+}
+
+function seriesOf(id: string) {
+  const view = store.getScenario(id);
+  if (!view) throw new Error(`scenario ${id} missing`);
+  return view.series;
 }
 
 function draftGame(id: string, gameNumber: number, offset: number) {
@@ -84,9 +90,21 @@ describe("scenario store (real SQLite)", () => {
     draftGame(meta.id, 1, 0);
     store.recordWinner(meta.id, { gameNumber: 1, winner: "us" });
     store.beginNextGame(meta.id, { gameNumber: 2, ourSide: "blue", firstPick: "them" });
-    expect(store.undoLast(meta.id).series.games).toHaveLength(1);
-    expect(store.undoLast(meta.id).series.games[0]?.winner).toBeNull();
-    expect(store.undoLast(meta.id).series.games[0]?.actions).toHaveLength(19);
+    const undoNow = () => store.undoLast(meta.id, undoExpectation(seriesOf(meta.id)));
+    expect(undoNow().series.games).toHaveLength(1);
+    expect(undoNow().series.games[0]?.winner).toBeNull();
+    expect(undoNow().series.games[0]?.actions).toHaveLength(19);
+  });
+
+  it("refuses an undo from a stale view and changes nothing", () => {
+    const { meta } = create();
+    store.lockChampion(meta.id, { gameNumber: 1, seq: 1, championId: "c1" }, known);
+    const stale = undoExpectation(seriesOf(meta.id)); // a tab that saw 1 action
+    store.lockChampion(meta.id, { gameNumber: 1, seq: 2, championId: "c2" }, known); // another tab locks
+    expect(() => store.undoLast(meta.id, stale)).toThrow(store.ConflictError);
+    expect(store.getScenario(meta.id)?.series.games[0]?.actions).toHaveLength(2);
+    const fresh = undoExpectation(seriesOf(meta.id));
+    expect(store.undoLast(meta.id, fresh).series.games[0]?.actions.map((a) => a.championId)).toEqual(["c1"]);
   });
 
   it("refuses a winner before the draft is complete and a game after the series is over", () => {

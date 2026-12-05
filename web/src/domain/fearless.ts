@@ -275,6 +275,25 @@ export function startNextGame(series: SeriesState, opts: { ourSide: Side; firstP
 export type UndoKind = "action" | "winner" | "game";
 
 /** Undo the most recent change: a game start, a winner, or a draft action, in that order. */
+/**
+ * What a client believes the current game looks like. Undo carries it so a stale view (a
+ * second tab, a queued request) can't remove something it never showed.
+ */
+export interface UndoExpectation {
+  gameNumber: number;
+  actions: number;
+  winner: Who | null;
+}
+
+export function undoExpectation(series: SeriesState): UndoExpectation {
+  const game = currentGame(series);
+  return { gameNumber: game.gameNumber, actions: game.actions.length, winner: game.winner };
+}
+
+export function sameUndoState(a: UndoExpectation, b: UndoExpectation): boolean {
+  return a.gameNumber === b.gameNumber && a.actions === b.actions && a.winner === b.winner;
+}
+
 export function undo(series: SeriesState): { series: SeriesState; undone: UndoKind } {
   const game = currentGame(series);
   if (game.actions.length === 0 && series.games.length > 1) {
@@ -294,27 +313,62 @@ export interface PlanningContext {
   gameNumber: number;
   /** Champions that can't be picked in that game. */
   unavailable: Set<string>;
-  /** Games that can follow it. */
+  /** Games that can follow it, at most. */
   gamesLeft: number;
+  /**
+   * Games expected to follow it, counting each game as a coin flip from the current score
+   * (0 without hard Fearless, where picks don't carry over). Weights the Burn List.
+   */
+  expectedFutureGames: number;
+}
+
+/** Expected games still to be played from score (us, them), each game a coin flip. */
+function expectedRemaining(need: number, us: number, them: number): number {
+  if (us >= need || them >= need) return 0;
+  return 1 + 0.5 * expectedRemaining(need, us + 1, them) + 0.5 * expectedRemaining(need, us, them + 1);
+}
+
+/** Expected games after the next game is played from score (us, them). */
+export function expectedGamesAfterNext(bestOf: BestOf, us: number, them: number): number {
+  const need = winsNeeded(bestOf);
+  if (us >= need || them >= need) return 0;
+  return 0.5 * expectedRemaining(need, us + 1, them) + 0.5 * expectedRemaining(need, us, them + 1);
 }
 
 /** What the Burn List should plan for right now, or null once the series is decided. */
 export function planningContext(series: SeriesState): PlanningContext | null {
   if (seriesWinner(series)) return null;
   const game = currentGame(series);
+  const hard = series.fearless === "hard";
+  const s = score(series);
   if (nextStep(game)) {
     return {
       gameNumber: game.gameNumber,
       unavailable: new Set([...fearlessLocks(series, game.gameNumber).keys(), ...usedInGame(game).keys()]),
       gamesLeft: gamesLeftAfterCurrent(series),
+      expectedFutureGames: hard ? expectedGamesAfterNext(series.bestOf, s.us, s.them) : 0,
     };
   }
   const nextNumber = game.gameNumber + 1;
   if (nextNumber > series.bestOf) return null;
+  // The draft is done but the game may not be: plan for the scores that keep the series going.
+  const need = winsNeeded(series.bestOf);
+  const scores =
+    game.winner === null
+      ? [
+          { us: s.us + 1, them: s.them },
+          { us: s.us, them: s.them + 1 },
+        ].filter((x) => x.us < need && x.them < need)
+      : [s];
+  const expected =
+    hard && scores.length > 0
+      ? scores.reduce((sum, x) => sum + expectedGamesAfterNext(series.bestOf, x.us, x.them), 0) / scores.length
+      : 0;
   return {
     gameNumber: nextNumber,
-    unavailable: series.fearless === "hard" ? new Set(fearlessLocks(series, nextNumber).keys()) : new Set(),
+    unavailable: hard ? new Set(fearlessLocks(series, nextNumber).keys()) : new Set(),
     gamesLeft: Math.max(0, series.bestOf - nextNumber),
+    expectedFutureGames: expected,
   };
 }
 

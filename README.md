@@ -14,7 +14,9 @@ games that can follow.
 - **Series board:** the 20-step pro draft order, side and first pick chosen per game,
   Fearless locks enforced on the server, undo across games.
 - **Pool Pressure:** the share of each player's top-8 comfort still open for later games.
-- **Burn List:** Burn = Now + Denies − ½ Costs (see [ARCHITECTURE.md](ARCHITECTURE.md)).
+- **Burn List:** Burn = Now + Denies − Costs, where Denies and Costs are how much a pick
+  shrinks each player's usable pool over the games expected to follow (see
+  [METHODOLOGY.md](METHODOLOGY.md)).
 - **Replay:** load any real series from the GRID data onto the board.
 - **Prep sheet:** a printable one-pager.
 - **Keyboard first:** ⌘/Ctrl K search, Enter locks the first match, Backspace undoes, 1–5 switch

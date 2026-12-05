@@ -92,15 +92,26 @@ comfort(p, c) = Σ weight × (0.5 + (wins + 2.5) / (games + 5))
 
 Pool Pressure(p) = comfort of p's top-8 champions still pickable later / comfort of the top 8
 
-Now(c)    = our most comfortable player's comfort on c
-Denies(c) = Σ opponent comfort on c × games that can follow
-Costs(c)  = Σ our comfort on c × games that can follow
-Burn(c)   = Now + Denies − 0.5 × Costs
+Now(c)    = our most comfortable player's comfort on c, for this game
+k         = games expected after this one: each game a coin flip from the
+            current score (3.125 after game 1 of a Bo5; 0 without Fearless)
+best_k(p) = sum of player p's k most comfortable open champions
+            (a fractional k counts that share of the next one)
+Denies(c) = Σ over opponents: best_k(p) − best_k(p without c)
+Costs(c)  = Σ over us:        best_k(p) − best_k(p without c)
+Burn(c)   = Now + Denies − Costs
 ```
 
 Recency is measured from the data's as-of date (`build_info.data_as_of`), not today, so a
 dataset that ends in October still scores its last games as fresh. Once a game's draft is
 complete, the Burn List plans the next game (`planningContext`).
+
+Under hard Fearless each player needs one champion per remaining game, so Denies and Costs
+measure how much a pick shrinks a player's *usable* pool, not how much they like it: taking
+a pillar from a shallow pool hurts, taking one of many barely does. All three terms are in
+comfort units for the same games, so they compare directly. (Until Dec 5, Denies was the
+opponents' total comfort × the maximum games left, which let it swamp Now early in long
+series: see FULL_AUDIT.md F1.)
 
 ## Observability
 

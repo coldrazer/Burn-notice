@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { missingPage } from "@/server/exists";
 
 /**
  * Local-only request guard. The server binds 127.0.0.1, but a web page open in the coach's
@@ -12,12 +13,12 @@ import { type NextRequest, NextResponse } from "next/server";
  *   a preflight we never approve.
  */
 
-const LOCAL_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+/** The whole Host header must name this machine, with an optional port, and nothing else. */
+const LOCAL_HOST = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/i;
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-function hostnameOf(host: string): string {
-  if (host.startsWith("[")) return host.slice(0, host.indexOf("]") + 1);
-  return host.split(":")[0] ?? "";
+export function isLocalHost(host: string): boolean {
+  return LOCAL_HOST.test(host);
 }
 
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -34,7 +35,7 @@ export function proxy(request: NextRequest): NextResponse {
   const incoming = request.headers.get("x-request-id");
   const id = incoming && REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID();
   const host = request.headers.get("host") ?? "";
-  if (!LOCAL_HOSTNAMES.has(hostnameOf(host).toLowerCase())) {
+  if (!isLocalHost(host)) {
     return deny(421, "bad_host", "Burn Notice only answers requests addressed to this machine.", id, request);
   }
   if (WRITE_METHODS.has(request.method)) {
@@ -64,7 +65,13 @@ export function proxy(request: NextRequest): NextResponse {
   // Pass the id to route handlers (for their logs) and back to the client.
   const headers = new Headers(request.headers);
   headers.set("x-request-id", id);
-  const response = NextResponse.next({ request: { headers } });
+  // A page for a scenario or team that doesn't exist: serve the app's 404 with a real 404
+  // status (rewriting to a path no route matches renders app/not-found.tsx).
+  const page = request.method === "GET" || request.method === "HEAD";
+  const response =
+    page && missingPage(request.nextUrl.pathname)
+      ? NextResponse.rewrite(new URL("/_missing", request.url), { request: { headers } })
+      : NextResponse.next({ request: { headers } });
   response.headers.set("x-request-id", id);
   return response;
 }

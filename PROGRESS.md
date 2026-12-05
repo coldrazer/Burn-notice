@@ -170,11 +170,26 @@ software**: zero code P0s; JetBrains use, a public repo and the video are open.
 
 One bug fixed: DEBUG_LOG #17 (busy port).
 
+## Full audit and fixes (Dec 5, 2026)
+
+[FULL_AUDIT.md](FULL_AUDIT.md) found no high-severity issues; all ten findings are fixed:
+the Burn List model (DEBUG_LOG #18), undo version guard (#19), host allowlist (#20), real 404s
+and a styled not-found page (#21), board heading (#22), standalone `make drift-check`,
+`migrate-check`, `schema-check` and `build-scan`, a 4.4× faster scout query (same rows for
+all 45 teams), and `.env.example` entries for `BURN_APP_DB` and `BASE_URL`.
+
+| Check | Result |
+| --- | --- |
+| `make check` | exit 0, zero warnings (54 Vitest, 26 pytest) |
+| `make e2e` | 20 passed, three runs in a row |
+| `make audit` | OK: Burn top row recomputed from SQL pools; expected games 3.125 = closed form |
+| `make coverage` | Domain branches 84.1% (gate 80%) |
+| axe (9 pages × light/dark × 1440/390 px) | No violations |
+
 ## Open issues
 
 - Pool Pressure and the Burn List use each team's *current* roster (latest game), also when
   replaying an older series.
-- Not-found pages render the not-found message with HTTP 200 (streamed inside Suspense).
 - JetBrains tool use not yet recorded (P0-1 in MVP_LAUNCH_AUDIT.md); `.junie/guidelines.md`
   is ready for Junie.
 

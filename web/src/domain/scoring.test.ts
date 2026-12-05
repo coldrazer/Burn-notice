@@ -3,8 +3,10 @@ import {
   type PlayerGameRow,
   buildPool,
   buildPools,
+  bestComfort,
   burnList,
   comfortOf,
+  poolLoss,
   poolPressure,
   recencyWeight,
   shrunkWinRate,
@@ -67,13 +69,14 @@ describe("burn list", () => {
   );
 
   it("puts a champion both sides love above one only we play when games remain", () => {
-    const rows = burnList({ ourPools: ours, theirPools: theirs, available: new Set(["shared", "mine", "theirsOnly"]), gamesLeft: 2 });
+    const rows = burnList({ ourPools: ours, theirPools: theirs, available: new Set(["shared", "mine", "theirsOnly"]), futureGames: 2 });
     expect(rows.map((r) => r.championId)).toEqual(["shared", "mine"]);
     expect(rows[0]?.theirPlayers).toEqual([{ playerId: "them1", games: 3 }]);
+    expect(rows[0]?.denies).toBeGreaterThan(0);
   });
 
   it("has no Denies or Costs in the last possible game", () => {
-    const rows = burnList({ ourPools: ours, theirPools: theirs, available: new Set(["shared", "mine"]), gamesLeft: 0 });
+    const rows = burnList({ ourPools: ours, theirPools: theirs, available: new Set(["shared", "mine"]), futureGames: 0 });
     for (const r of rows) {
       expect(r.denies).toBe(0);
       expect(r.costs).toBe(0);
@@ -83,7 +86,48 @@ describe("burn list", () => {
 
   it("breaks ties by champion name", () => {
     const pools = buildPools([row("u", "b", true), row("u", "a", true)], AS_OF);
-    const rows = burnList({ ourPools: pools, theirPools: new Map(), available: new Set(["a", "b"]), gamesLeft: 0, nameOf: (id) => id.toUpperCase() });
+    const rows = burnList({ ourPools: pools, theirPools: new Map(), available: new Set(["a", "b"]), futureGames: 0, nameOf: (id) => id.toUpperCase() });
     expect(rows.map((r) => r.championId)).toEqual(["a", "b"]);
+  });
+});
+
+describe("best-k comfort and pool loss", () => {
+  // Sorted most comfortable first, as buildPool returns them.
+  const pool = (...c: number[]) => c.map((comfort, i) => ({ championId: `c${i}`, games: 1, wins: 0, weightedGames: 1, comfort, lastPlayed: AS_OF }));
+  const open = new Set(["c0", "c1", "c2", "c3", "c4"]);
+
+  it("sums the best k open champions, with a fractional last slot", () => {
+    expect(bestComfort(pool(5, 4, 3), open, 2)).toBe(9);
+    expect(bestComfort(pool(5, 4, 3), open, 2.5)).toBe(10.5);
+    expect(bestComfort(pool(5, 4, 3), open, 10)).toBe(12);
+    expect(bestComfort(pool(5, 4, 3), new Set(["c1", "c2"]), 1)).toBe(4);
+    expect(bestComfort(pool(5, 4, 3), open, 0)).toBe(0);
+  });
+
+  it("hurts a shallow pool more than a deep one", () => {
+    const shallow = poolLoss(pool(6, 1, 1), open, 2, "c0"); // 7 -> 2
+    const deep = poolLoss(pool(6, 5.8, 5.6, 5.4), open, 2, "c0"); // 11.8 -> 11.4
+    expect(shallow).toBeCloseTo(5, 6);
+    expect(deep).toBeCloseTo(0.4, 6);
+  });
+
+  it("is zero for a champion outside the best k, or with no games left", () => {
+    expect(poolLoss(pool(5, 4, 3), open, 1, "c2")).toBe(0);
+    expect(poolLoss(pool(5, 4, 3), open, 0, "c0")).toBe(0);
+  });
+
+  it("keeps Now, Denies and Costs on one scale", () => {
+    // Their player leans on 'pillar' (shallow pool); ours plays it a little and has depth.
+    const theirs = new Map([["t", pool(6, 1)]].map(([id, p]) => [id as string, (p as ReturnType<typeof pool>).map((e, i) => ({ ...e, championId: i === 0 ? "pillar" : "x" }))]));
+    const ours = new Map([["u", [
+      { championId: "main", games: 9, wins: 6, weightedGames: 5, comfort: 5, lastPlayed: AS_OF },
+      { championId: "alt", games: 6, wins: 3, weightedGames: 4, comfort: 4, lastPlayed: AS_OF },
+      { championId: "pillar", games: 1, wins: 0, weightedGames: 0.5, comfort: 0.5, lastPlayed: AS_OF },
+    ]]]);
+    const rows = burnList({ ourPools: ours, theirPools: theirs, available: new Set(["main", "alt", "pillar", "x"]), futureGames: 1 });
+    const by = new Map(rows.map((r) => [r.championId, r]));
+    expect(by.get("pillar")?.denies).toBeCloseTo(5, 6); // their best-1 drops 6 -> 1
+    expect(by.get("main")?.costs).toBeCloseTo(1, 6); // our best-1 drops 5 -> 4
+    expect(rows[0]?.championId).toBe("pillar"); // 0.5 + 5 − 0 beats 5 + 0 − 1
   });
 });

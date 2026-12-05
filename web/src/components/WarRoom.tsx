@@ -21,6 +21,8 @@ import {
   score,
   seriesWinner,
   sideOf,
+  undo,
+  undoExpectation,
   usedInGame,
 } from "@/domain/fearless";
 import { pct, rateText } from "@/domain/scout";
@@ -103,12 +105,13 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
             ourPools,
             theirPools,
             available: new Set(bundle.champions.map((c) => c.id).filter((cid) => !plan.unavailable.has(cid))),
-            gamesLeft: plan.gamesLeft,
+            futureOpen: new Set(bundle.champions.map((c) => c.id).filter((cid) => !futureGone.has(cid))),
+            futureGames: plan.expectedFutureGames,
             nameOf,
             limit: 12,
           })
         : [],
-    [plan, ourPools, theirPools, bundle.champions, nameOf],
+    [plan, futureGone, ourPools, theirPools, bundle.champions, nameOf],
   );
   const teamName = (who: Who) => (who === "us" ? bundle.us.name : bundle.them.name);
   const canUndo = !(series.games.length === 1 && game.actions.length === 0);
@@ -193,8 +196,19 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
   }
 
   function undoLast() {
-    if (!canUndo) return;
-    void run(async () => (await postScenario(`/api/scenarios/${id}/undo`)).series, { toast: "Undone." });
+    const latest = seriesRef.current;
+    if (latest.games.length === 1 && currentGame(latest).actions.length === 0) return;
+    const expect = undoExpectation(latest);
+    let optimistic: SeriesState;
+    try {
+      optimistic = undo(latest).series;
+    } catch {
+      return; // nothing to undo
+    }
+    void run(async () => (await postScenario(`/api/scenarios/${id}/undo`, { expect })).series, {
+      optimistic,
+      toast: "Undone.",
+    });
   }
   // The key handler always calls the latest undo without re-subscribing every render.
   const undoRef = useRef(undoLast);
@@ -461,7 +475,7 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
             </h2>
             <p className="mt-1 text-xs text-muted">
               {plan
-                ? `For game ${plan.gameNumber}: picks we play well that also take the most from ${bundle.them.name} in the ${gamesLeft} game${gamesLeft === 1 ? "" : "s"} that can follow. Burn = Now + Denies − ½ Costs.`
+                ? `For game ${plan.gameNumber}: picks we play well that also take the most from ${bundle.them.name} in the games that can follow (${plan.expectedFutureGames.toFixed(1)} expected, at most ${gamesLeft}). Burn = Now + Denies − Costs.`
                 : "The series is decided."}
             </p>
             {!plan ? null : burn.length === 0 ? (
@@ -618,7 +632,10 @@ function Board({
     [other(blue), "red"],
   ];
   return (
-    <section aria-label={`Game ${game.gameNumber} draft board`} className="grid gap-3 md:grid-cols-2">
+    <section aria-labelledby={`board-heading-${game.gameNumber}`} className="grid gap-3 md:grid-cols-2">
+      <h2 id={`board-heading-${game.gameNumber}`} className="sr-only">
+        Game {game.gameNumber} draft board
+      </h2>
       {columns.map(([who, side]) => (
         <div key={side} className={`rounded-md border-x border-b border-t-2 border-x-line border-b-line ${sideBorder[side]} bg-panel p-3`}>
           <h3 className="flex items-baseline justify-between gap-2 text-sm">

@@ -8,7 +8,7 @@
  *      each side's real tendencies, picks from the Burn List and the opponent's comfort.
  */
 
-import { currentGame, lockAction, nextStep } from "../src/domain/fearless";
+import { currentGame, expectedGamesAfterNext, lockAction, nextStep } from "../src/domain/fearless";
 import { summarize } from "../src/domain/scout";
 import { buildPools, burnList } from "../src/domain/scoring";
 import { gridDb, knownChampions } from "../src/server/db";
@@ -104,7 +104,7 @@ for (let i = 0; i < 10; i += 1) {
   if (step.team === "them" && step.kind === "pick") choice = theirComfort.find(free);
   if (step.team === "us" && step.kind === "pick") {
     const avail = new Set([...known].filter(free));
-    choice = burnList({ ourPools: sub(ours), theirPools: sub(theirs), available: avail, gamesLeft: 4, limit: 1 })[0]?.championId;
+    choice = burnList({ ourPools: sub(ours), theirPools: sub(theirs), available: avail, futureGames: expectedGamesAfterNext(5, 0, 0), limit: 1 })[0]?.championId;
   }
   choice ??= [...known].find(free);
   if (!choice) break;

@@ -146,10 +146,17 @@ export function scoutData(db: Database, teamId: string): { games: ScoutGame[]; a
   })[];
   const actionRows = db
     .prepare(
-      `SELECT d.game_id AS gameId, d.seq AS seq, d.kind AS kind, (d.team_id = @team) AS byTeam,
+      // Start from the team's games (idx_game_blue / idx_game_red), then each game's actions
+      // by primary key: "@team IN (blue, red)" would scan every draft action instead.
+      `WITH team_games AS (
+         SELECT id FROM game WHERE blue_team_id = @team AND finished = 1
+         UNION ALL
+         SELECT id FROM game WHERE red_team_id = @team AND finished = 1
+       )
+       SELECT d.game_id AS gameId, d.seq AS seq, d.kind AS kind, (d.team_id = @team) AS byTeam,
               d.champion_id AS championId
-       FROM draft_action d JOIN game g ON g.id = d.game_id
-       WHERE g.finished = 1 AND @team IN (g.blue_team_id, g.red_team_id)`,
+       FROM team_games tg JOIN draft_action d ON d.game_id = tg.id
+       ORDER BY d.game_id, d.seq`,
     )
     .all({ team: teamId }) as (Omit<ScoutAction, "byTeam"> & { byTeam: number })[];
   return {

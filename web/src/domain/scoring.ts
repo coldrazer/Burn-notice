@@ -5,18 +5,21 @@
  *   - each game weighs 0.5^(age in days / 90), age measured from the data's as-of date
  *   - shrunk win rate = (wins + 2.5) / (games + 5): five phantom games at 50%
  *
- * Burn score for a champion we could pick now:
- *   Now    = our most comfortable player's comfort on it
- *   Denies = opponents' total comfort on it × games left after this one
- *   Costs  = our total comfort on it × games left after this one
+ * Burn score for a champion we could pick now (k = games expected after this one, each game
+ * a coin flip from the current score; 0 without hard Fearless):
+ *   Now    = our most comfortable player's comfort on it, for this game
+ *   Denies = Σ over opponents: how much their best-k comfort drops without it
+ *   Costs  = Σ over us:        how much our best-k comfort drops without it
  *   Burn   = Now + Denies − COST_WEIGHT × Costs
- * Under hard Fearless a pick removes the champion for both teams for the rest of the
- * series, so a pick we like that the opponent loves scores highest.
+ * "Best-k comfort" is the sum of a player's k most comfortable open champions (a fractional
+ * k counts that share of the next one): under hard Fearless a player needs one champion per
+ * remaining game, so losing a pillar of a shallow pool hurts and losing one of many barely
+ * does. All three terms are in comfort units for the same games, so they compare directly.
  */
 
 export const HALF_LIFE_DAYS = 90;
 export const PRIOR_GAMES = 5;
-export const COST_WEIGHT = 0.5;
+export const COST_WEIGHT = 1;
 export const POOL_TOP_N = 8;
 
 const DAY_MS = 86_400_000;
@@ -130,12 +133,43 @@ function comfortIndex(pools: ReadonlyMap<string, readonly PoolEntry[]>): Map<str
   return index;
 }
 
+/**
+ * Sum of a pool's best `slots` comfort values among open champions, skipping `without`.
+ * The pool must be sorted most comfortable first (buildPool does that).
+ */
+export function bestComfort(
+  pool: readonly PoolEntry[],
+  open: ReadonlySet<string>,
+  slots: number,
+  without?: string,
+): number {
+  let total = 0;
+  let left = slots;
+  for (const e of pool) {
+    if (left <= 0) break;
+    if (e.comfort <= 0 || e.championId === without || !open.has(e.championId)) continue;
+    const take = Math.min(1, left);
+    total += take * e.comfort;
+    left -= take;
+  }
+  return total;
+}
+
+/** How much a player's best-`slots` comfort drops if `championId` is gone. */
+export function poolLoss(pool: readonly PoolEntry[], open: ReadonlySet<string>, slots: number, championId: string): number {
+  if (slots <= 0) return 0;
+  return bestComfort(pool, open, slots) - bestComfort(pool, open, slots, championId);
+}
+
 export function burnList(opts: {
   ourPools: ReadonlyMap<string, readonly PoolEntry[]>;
   theirPools: ReadonlyMap<string, readonly PoolEntry[]>;
   /** Champions we could pick right now. */
   available: ReadonlySet<string>;
-  gamesLeft: number;
+  /** Champions still pickable in later games (defaults to `available`). */
+  futureOpen?: ReadonlySet<string>;
+  /** Games expected after this one (PlanningContext.expectedFutureGames). */
+  futureGames: number;
   costWeight?: number;
   nameOf?: (championId: string) => string;
   limit?: number;
@@ -144,17 +178,19 @@ export function burnList(opts: {
   const nameOf = opts.nameOf ?? ((id: string) => id);
   const ours = comfortIndex(opts.ourPools);
   const theirs = comfortIndex(opts.theirPools);
+  const futureOpen = opts.futureOpen ?? opts.available;
+  const k = Math.max(0, opts.futureGames);
   const rows: BurnRow[] = [];
   for (const championId of opts.available) {
     const mine = ours.get(championId) ?? [];
     if (mine.length === 0) continue; // we only burn what we can actually play
     const best = mine.reduce((a, b) => (b.entry.comfort > a.entry.comfort ? b : a));
     const now = best.entry.comfort;
-    const ourTotal = mine.reduce((s, m) => s + m.entry.comfort, 0);
     const opp = theirs.get(championId) ?? [];
-    const theirTotal = opp.reduce((s, m) => s + m.entry.comfort, 0);
-    const denies = theirTotal * opts.gamesLeft;
-    const costs = ourTotal * opts.gamesLeft;
+    let denies = 0;
+    let costs = 0;
+    for (const pool of opts.theirPools.values()) denies += poolLoss(pool, futureOpen, k, championId);
+    for (const pool of opts.ourPools.values()) costs += poolLoss(pool, futureOpen, k, championId);
     const scoreValue = now + denies - costWeight * costs;
     if (!Number.isFinite(scoreValue)) continue;
     rows.push({

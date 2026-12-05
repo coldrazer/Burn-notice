@@ -3,8 +3,10 @@
  *
  *   1. Scout panel, for 3 seeded-random opponents: games, top-5 ban counts, first-pick rate
  *      and the games 1-2 vs 3-5 ban split, straight from SQL vs web/src/domain/scout.ts.
- *   2. One Burn List row: comfort recomputed in SQL (recency weights from SQLite's own
- *      julianday arithmetic) vs web/src/domain/scoring.ts.
+ *   2. The Burn List top row: every player's whole pool recomputed in SQL (recency weights
+ *      from SQLite's own julianday arithmetic), the best-k pool loss recomputed here without
+ *      the app's helpers, and the expected games checked against the closed form (a Bo5
+ *      from 0–0 lasts 4.125 games on average, so 3.125 follow game 1).
  *
  * Usage: npm run audit [-- --seed 7]
  */
@@ -12,6 +14,7 @@
 import path from "node:path";
 import Database from "better-sqlite3";
 import { summarize } from "../src/domain/scout";
+import { expectedGamesAfterNext } from "../src/domain/fearless";
 import { buildPools, burnList, comfortOf } from "../src/domain/scoring";
 import { currentRoster, playerGameRows, scoutData } from "../src/server/gridQueries";
 
@@ -130,30 +133,45 @@ if (firstTeam) {
   const pools = buildPools(playerGameRows(db, [...ours, ...theirs].map((p) => p.playerId)), asOf);
   const sub = (roster: typeof ours) => new Map(roster.map((p) => [p.playerId, pools.get(p.playerId) ?? []]));
   const all = new Set((db.prepare("SELECT id FROM champion").all() as { id: string }[]).map((r) => r.id));
-  const [row] = burnList({ ourPools: sub(ours), theirPools: sub(theirs), available: all, gamesLeft: 4, limit: 1 });
+  const k = expectedGamesAfterNext(5, 0, 0);
+  if (!close(k, 3.125)) failures.push(`expected games after game 1 of a Bo5: app ${k}, closed form 3.125`);
+  const [row] = burnList({ ourPools: sub(ours), theirPools: sub(theirs), available: all, futureGames: k, limit: 1 });
   if (row) {
-    const sqlComfort = (playerIds: string[]) => {
-      if (playerIds.length === 0) return [] as number[];
-      const rows = db
-        .prepare(
-          `SELECT SUM(pow(0.5, MAX(0, julianday(@asOf) - julianday(g.started_at)) / 90.0)) AS w,
-                  COUNT(*) AS games, SUM(pg.won) AS wins
-           FROM player_game pg JOIN game g ON g.id = pg.game_id
-           WHERE g.finished = 1 AND g.started_at IS NOT NULL AND pg.champion_id = @champ
-             AND pg.player_id IN (${playerIds.map(() => "?").join(",")})
-           GROUP BY pg.player_id`,
-        )
-        .all({ asOf, champ: row.championId }, ...playerIds) as { w: number; games: number; wins: number }[];
-      return rows.map((r) => comfortOf(r.w, r.wins, r.games));
+    // Whole pools straight from SQL: comfort per (player, champion).
+    const sqlPool = (playerId: string) =>
+      (
+        db
+          .prepare(
+            `SELECT pg.champion_id AS champ,
+                    SUM(pow(0.5, MAX(0, julianday(@asOf) - julianday(g.started_at)) / 90.0)) AS w,
+                    COUNT(*) AS games, SUM(pg.won) AS wins
+             FROM player_game pg JOIN game g ON g.id = pg.game_id
+             WHERE g.finished = 1 AND g.started_at IS NOT NULL AND pg.champion_id IS NOT NULL
+               AND pg.player_id = @playerId
+             GROUP BY pg.champion_id`,
+          )
+          .all({ asOf, playerId }) as { champ: string; w: number; games: number; wins: number }[]
+      ).map((r) => ({ champ: r.champ, comfort: comfortOf(r.w, r.wins, r.games) }));
+    // Best-k comfort, written out independently of scoring.ts.
+    const best = (pool: { champ: string; comfort: number }[], without: string | null) => {
+      const values = pool
+        .filter((e) => e.champ !== without && e.comfort > 0)
+        .map((e) => e.comfort)
+        .sort((a, b) => b - a);
+      const whole = Math.floor(k);
+      return values.slice(0, whole).reduce((a, b) => a + b, 0) + (k - whole) * (values[whole] ?? 0);
     };
-    const ourC = sqlComfort(ours.map((p) => p.playerId));
-    const theirC = sqlComfort(theirs.map((p) => p.playerId));
-    const now = Math.max(0, ...ourC);
-    const denies = theirC.reduce((a, b) => a + b, 0) * 4;
-    const costs = ourC.reduce((a, b) => a + b, 0) * 4;
+    const loss = (playerIds: string[]) =>
+      playerIds.reduce((sum, pid) => {
+        const pool = sqlPool(pid);
+        return sum + best(pool, null) - best(pool, row.championId);
+      }, 0);
+    const now = Math.max(0, ...ours.map((p) => sqlPool(p.playerId).find((e) => e.champ === row.championId)?.comfort ?? 0));
+    const denies = loss(theirs.map((p) => p.playerId));
+    const costs = loss(ours.map((p) => p.playerId));
     const ok = close(row.now, now) && close(row.denies, denies) && close(row.costs, costs);
     if (!ok) failures.push(`burn row ${name(row.championId)}: app ${row.now}/${row.denies}/${row.costs} sql ${now}/${denies}/${costs}`);
-    console.log(`\n  Burn List top row vs ${firstTeam.name}, game 1 of a Bo5: ${name(row.championId)}`);
+    console.log(`\n  Burn List top row vs ${firstTeam.name}, game 1 of a Bo5 (${k} games expected after it): ${name(row.championId)}`);
     console.log(`    Now ${row.now.toFixed(4)} vs ${now.toFixed(4)} · Denies ${row.denies.toFixed(4)} vs ${denies.toFixed(4)} · Costs ${row.costs.toFixed(4)} vs ${costs.toFixed(4)}  ${ok ? "ok" : "MISMATCH"}`);
   }
 }

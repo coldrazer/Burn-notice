@@ -9,6 +9,7 @@ import {
   type BestOf,
   type FearlessMode,
   type SeriesState,
+  type UndoExpectation,
   type Side,
   type Who,
   currentGame,
@@ -18,6 +19,8 @@ import {
   setWinner,
   startNextGame,
   undo,
+  sameUndoState,
+  undoExpectation,
 } from "@/domain/fearless";
 import { type RecordedGame, type ReplayProblem, replayRecorded } from "@/domain/replay";
 import { type AppOrm, appDb } from "./db";
@@ -244,9 +247,12 @@ export function lockChampion(
   });
 }
 
-export function undoLast(id: string): ScenarioView {
+export function undoLast(id: string, expected: UndoExpectation): ScenarioView {
   return appDb().transaction((tx) => {
     const view = mustLoad(tx, id);
+    if (!sameUndoState(undoExpectation(view.series), expected)) {
+      throw new ConflictError("This draft changed somewhere else (another tab?). Showing the latest state; undo again if you still want to.");
+    }
     const before = currentGame(view.series);
     const { undone } = undo(view.series);
     const rowId = gameRowId(tx, id, before.gameNumber);

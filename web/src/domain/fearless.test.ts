@@ -8,6 +8,7 @@ import {
   currentGame,
   fearlessLocks,
   futureUnavailable,
+  expectedGamesAfterNext,
   gamesLeftAfterCurrent,
   lockAction,
   newSeries,
@@ -154,6 +155,31 @@ describe("series flow", () => {
     expect(after?.gamesLeft).toBe(3);
     const bo1 = draftGame(newSeries({ bestOf: 1, fearless: "hard", ourSide: "blue", firstPick: "us" }), "a");
     expect(planningContext(bo1)).toBeNull();
+  });
+
+  it("expects games after the next one from the score, each game a coin flip", () => {
+    expect(expectedGamesAfterNext(5, 0, 0)).toBeCloseTo(3.125, 10); // a Bo5 lasts 4.125 on average
+    expect(expectedGamesAfterNext(3, 0, 0)).toBeCloseTo(1.5, 10);
+    expect(expectedGamesAfterNext(5, 2, 0)).toBeCloseTo(0.75, 10);
+    expect(expectedGamesAfterNext(5, 2, 2)).toBe(0);
+    expect(expectedGamesAfterNext(1, 0, 0)).toBe(0);
+    expect(expectedGamesAfterNext(5, 3, 0)).toBe(0);
+  });
+
+  it("weights the plan by the expected games, and by none without Fearless", () => {
+    const s = newSeries({ bestOf: 5, fearless: "hard", ourSide: "blue", firstPick: "us" });
+    expect(planningContext(s)?.expectedFutureGames).toBeCloseTo(3.125, 10);
+    const off = newSeries({ bestOf: 5, fearless: "off", ourSide: "blue", firstPick: "us" });
+    expect(planningContext(off)?.expectedFutureGames).toBe(0);
+    // Draft of game 1 done, no winner yet: average over the scores that keep the series going.
+    const done = draftGame(newSeries({ bestOf: 5, fearless: "hard", ourSide: "blue", firstPick: "us" }), "a");
+    expect(planningContext(done)?.expectedFutureGames).toBeCloseTo(expectedGamesAfterNext(5, 1, 0), 10);
+    // Bo3, game 2 drafted at 1–0: only 1–1 continues, and game 3 would be the last.
+    let bo3 = draftGame(newSeries({ bestOf: 3, fearless: "hard", ourSide: "blue", firstPick: "us" }), "a");
+    bo3 = setWinner(bo3, "us");
+    bo3 = draftGame(startNextGame(bo3, { ourSide: "red", firstPick: "them" }), "b");
+    expect(planningContext(bo3)?.gameNumber).toBe(3);
+    expect(planningContext(bo3)?.expectedFutureGames).toBe(0);
   });
 
   it("counts games left after the current one", () => {

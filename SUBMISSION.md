@@ -20,9 +20,9 @@ wanted the sheet to keep up with the draft.
   3–5, each with its sample size.
 - **Series board:** the real 20-step pro draft order (it follows the first-pick team, not blue
   side), hard Fearless locks enforced on the server, undo across games.
-- **Burn List:** ranks every pickable champion by Burn = Now + Denies − ½ Costs: the value of
-  the pick plus what it takes away from the opponent's comfort in the games that can follow,
-  minus what it costs us.
+- **Burn List:** ranks every pickable champion by Burn = Now + Denies − Costs: the value of
+  the pick now, plus how much it shrinks the opponents' usable pools over the games expected
+  to follow, minus how much it shrinks ours.
 - **Pool Pressure:** the share of each opponent player's top-8 comfort still open.
 - **Replay** any real series onto the board, and a **printable prep sheet**.
 - **Keyboard first:** ⌘K search, Enter locks, Backspace undoes, 1–5 switch games.
