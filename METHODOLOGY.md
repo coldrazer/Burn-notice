@@ -74,7 +74,7 @@ burns the most of what the opponent needs in the games still to come?**
 Over 14,540 player-games, ranked with earlier series only, a player's real pick was among the top
 three comfort champions 51.5% of the time. Counting the player's games gets 47.4%, so recency and
 win rate help. But ranking by what everyone in the role has picked in the last 90 days gets
-55.9%, and an untuned blend of the two gets 57.4%. Comfort on its own underrates the meta, and
+55.8%, and an untuned blend of the two gets 57.4%. Comfort on its own underrates the meta, and
 adding it is the next change we'd make. Tables: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## How it solves the category's problem

@@ -205,7 +205,7 @@ all 45 teams), and `.env.example` entries for `BURN_APP_DB` and `BASE_URL`.
 ## Open issues
 
 - The Burn List still suggests champions for a player who has already picked this game.
-- Comfort loses to a role-meta baseline at predicting picks (51.5% against 55.9% in the top 3); a
+- Comfort loses to a role-meta baseline at predicting picks (51.5% against 55.8% in the top 3); a
   blend reaches 57.4% and isn't built.
 
 - Pool Pressure and the Burn List use each team's *current* roster (latest game), also when

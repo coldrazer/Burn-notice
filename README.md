@@ -33,7 +33,7 @@ Scouting & Draft Management.
 
 ## What it does
 
-| | |
+| Panel | What it gives you |
 | --- | --- |
 | **Burn List** | Every pick you could make right now, ranked by its value over the rest of the series |
 | **Pool Pressure** | How much of each opponent's top-eight comfort is still open for later games |
@@ -141,7 +141,8 @@ All tables, methods and caveats: [BENCHMARKS.md](BENCHMARKS.md).
 | Who can use it | Hackathon participants and judges, until judging ends | Anyone |
 | In this repository | Never | Generated on your machine |
 
-The GRID license doesn't allow republishing the data or anything built from it. `burn guard` runs
+The GRID license doesn't allow republishing the data, so only aggregate counts, timings and hit
+rates from it appear here. `burn guard` runs
 before every commit and blocks data by file name and by content, and the build is scanned for it
 too. The synthetic season uses the same file format, draft order and Fearless rules, so the whole
 pipeline runs on it unchanged. The app labels it on every page.
