@@ -31,7 +31,7 @@ None of these is a code defect. Each is a hackathon requirement that only the te
 | # | Finding | Where | What to do |
 | --- | --- | --- | --- |
 | P0-1 | **JetBrains tool use isn't recorded.** Stage One is pass/fail on it, and bug fixes or docs don't count | [TOOLS.md](TOOLS.md) | Build one user-facing change in WebStorm/PyCharm with Junie (candidates in TOOLS.md), commit `.idea/` and `.junie/`, and describe it in TOOLS.md and the Devpost text. Don't claim use that didn't happen |
-| P0-2 | **The repo is private.** The rules require a public repo with an open-source license visible in the About section | GitHub settings | Run `make guard` (history included), then make `coldrazer/Burn-notice` public and check that GitHub shows "MIT license" in About |
+| P0-2 | **The repo is private.** The rules require a public repo with an open-source license visible in the About section | GitHub settings | Run `make guard` (history included), then make `coldrazer/Burn-notice` public and check that GitHub shows "MIT license" in About. Then turn on the site: Settings → Pages → Deploy from a branch → `main`, folder `/docs` |
 | P0-3 | **No demo video yet.** It has to be under 3 minutes and public on YouTube | [VIDEO_PLAN.md](VIDEO_PLAN.md) | Record from the plan (it reserves a slot for the JetBrains segment), upload as Public, paste the link into Devpost |
 
 ## P1: fix in the first week (before submitting if possible)

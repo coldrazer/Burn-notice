@@ -10,6 +10,8 @@ records only what actually happened.
 | --- | --- |
 | Phases 1–8 of the build (pipeline, rules engine, web app, tests, security, launch docs) | Claude (Anthropic) via Claude Code, working in a cloud workspace and pushing to `main` |
 | Blueprint (8-phase plan) | Claude |
+| README, GitHub Pages site, benchmarks and synthetic data generator (Dec 28) | Claude |
+| Banner and social preview art | Canva's AI image generator, prompted by Claude; title set in Archivo |
 
 ## JetBrains (to be completed by the team)
 
@@ -23,6 +25,7 @@ new data. Before submitting:
    [PROGRESS.md](PROGRESS.md):
    - Roster as of the replayed series' date (Burn List and Pool Pressure use today's roster).
    - A soft-Fearless mode (only your own picks lock).
-   - Proper 404 status for unknown scenarios and teams.
+   - Hide champions from the Burn List once the player who would play them has picked.
+   - Blend role meta into the comfort score (`make backtest` measures the gain).
 3. Commit the `.idea/` and `.junie/` folders (the rules suggest this as evidence), and
    replace this section with what you did, in which tool, with screenshots.

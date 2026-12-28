@@ -45,6 +45,8 @@ export interface DataStatus {
   dataAsOf: string;
   /** The data repo changed after the last ingest. */
   stale: boolean;
+  /** Built from `burn synth` (invented teams and results), not from GRID data. */
+  synthetic: boolean;
 }
 
 export function dataStatus(): DataStatus {
@@ -57,5 +59,5 @@ export function dataStatus(): DataStatus {
   } catch {
     stale = false; // data repo not where we expect: nothing to compare against
   }
-  return { builtAt, dataAsOf: info.data_as_of ?? "", stale };
+  return { builtAt, dataAsOf: info.data_as_of ?? "", stale, synthetic: info.synthetic === "1" };
 }

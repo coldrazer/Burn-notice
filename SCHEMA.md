@@ -37,7 +37,7 @@ grid.sqlite. They are separate files, so these are checked by the server (unknow
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| key | TEXT PK | `built_at`, `data_as_of`, `source_commit`, `schema_version`, `count_*`, `checksum_*`, … |
+| key | TEXT PK | `built_at`, `data_as_of`, `source_commit`, `schema_version`, `synthetic` (1 for `burn synth` data), `count_*`, `checksum_*`, … |
 | value | TEXT | |
 
 ### team

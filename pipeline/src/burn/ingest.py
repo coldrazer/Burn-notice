@@ -29,6 +29,7 @@ from burn.config import Settings
 from burn.extract import ROLE_BY_SLOT, ExtractError, XSeries, extract_series
 from burn.roles import infer_roles, majority_roles
 from burn.schema import CHECKSUM_TABLES, SCHEMA, SCHEMA_VERSION
+from burn.synth import MARKER as SYNTHETIC_MARKER
 
 CACHE_VERSION = 2
 
@@ -101,6 +102,8 @@ def _extract_one(args: tuple[str, str, str, bool]) -> tuple[str, XSeries | None,
 
 
 def _source_commit(data_dir: Path) -> str:
+    if (data_dir / SYNTHETIC_MARKER).is_file():
+        return "synthetic"
     try:
         out = subprocess.run(
             ["git", "-C", str(data_dir), "rev-parse", "HEAD"],
@@ -210,6 +213,7 @@ def ingest(
             "source_commit": _source_commit(data),
             "source_dir": str(data),
             "our_team_id": settings.our_team_id,
+            "synthetic": "1" if (data / SYNTHETIC_MARKER).is_file() else "0",
             "series_failed": json.dumps(report.failures),
             "games_skipped": json.dumps(report.skipped_games),
         }

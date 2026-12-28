@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 356" width="880" height="356" role="img" aria-label="Top-3 hit rate: Comfort + role meta (not built) 57.4%, Role meta, last 90 days 55.8%, Comfort (in the app) 51.5%, Player's most played 47.4%, Player's last played 44.8%." font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title>Top-3 hit rate: Comfort + role meta (not built) 57.4%, Role meta, last 90 days 55.8%, Comfort (in the app) 51.5%, Player's most played 47.4%, Player's last played 44.8%.</title>
+<rect width="880" height="356" rx="8" fill="#12151a"/>
+<text x="24" y="36" fill="#e6e8eb" font-size="18" font-weight="600">How often a player's actual pick was in the top 3</text>
+<text x="24" y="60" fill="#9aa3b2" font-size="14">14,540 player-games, each ranked using only earlier series</text>
+<line x1="250.0" x2="250.0" y1="86" y2="312" stroke="#2a3039"/><text x="250.0" y="334" fill="#9aa3b2" font-size="13" text-anchor="middle">0%</text>
+<line x1="404.3" x2="404.3" y1="86" y2="312" stroke="#2a3039"/><text x="404.3" y="334" fill="#9aa3b2" font-size="13" text-anchor="middle">20%</text>
+<line x1="558.6" x2="558.6" y1="86" y2="312" stroke="#2a3039"/><text x="558.6" y="334" fill="#9aa3b2" font-size="13" text-anchor="middle">40%</text>
+<line x1="712.9" x2="712.9" y1="86" y2="312" stroke="#2a3039"/><text x="712.9" y="334" fill="#9aa3b2" font-size="13" text-anchor="middle">60%</text>
+<g><title>Comfort + role meta (not built): 57.4%</title><path d="M250 101h439.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-439.0z" fill="#6b7686"/><text x="236" y="116" fill="#e6e8eb" font-size="14" text-anchor="end">Comfort + role meta (not built)</text><text x="701.0" y="116" fill="#e6e8eb" font-size="14" font-weight="600">57.4%</text></g>
+<g><title>Role meta, last 90 days: 55.8%</title><path d="M250 145h426.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-426.8z" fill="#6b7686"/><text x="236" y="160" fill="#e6e8eb" font-size="14" text-anchor="end">Role meta, last 90 days</text><text x="688.8" y="160" fill="#e6e8eb" font-size="14" font-weight="600">55.8%</text></g>
+<g><title>Comfort (in the app): 51.5%</title><path d="M250 189h393.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-393.6z" fill="#338ced"/><text x="236" y="204" fill="#e6e8eb" font-size="14" text-anchor="end" font-weight="600">Comfort (in the app)</text><text x="655.6" y="204" fill="#e6e8eb" font-size="14" font-weight="600">51.5%</text></g>
+<g><title>Player's most played: 47.4%</title><path d="M250 233h361.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-361.8z" fill="#6b7686"/><text x="236" y="248" fill="#e6e8eb" font-size="14" text-anchor="end">Player's most played</text><text x="623.8" y="248" fill="#e6e8eb" font-size="14" font-weight="600">47.4%</text></g>
+<g><title>Player's last played: 44.8%</title><path d="M250 277h341.3a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-341.3z" fill="#6b7686"/><text x="236" y="292" fill="#e6e8eb" font-size="14" text-anchor="end">Player's last played</text><text x="603.3" y="292" fill="#e6e8eb" font-size="14" font-weight="600">44.8%</text></g>
+</svg>

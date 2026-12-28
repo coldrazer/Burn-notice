@@ -186,7 +186,27 @@ all 45 teams), and `.env.example` entries for `BURN_APP_DB` and `BASE_URL`.
 | `make coverage` | Domain branches 84.1% (gate 80%) |
 | axe (9 pages × light/dark × 1440/390 px) | No violations |
 
+## Public pages, benchmarks and synthetic data (Dec 28, 2026)
+
+- README rewritten; GitHub Pages site in `docs/` with a playable demo; AI-generated banner.
+- `burn synth` and `make try`: the whole app without GRID data, labelled on every page.
+- `make bench`, `make backtest`, `make site`, `make docs-screenshots`; results in
+  [BENCHMARKS.md](BENCHMARKS.md).
+- Plain MIT `LICENSE` plus `NOTICE.md`, so GitHub detects the license (DEBUG_LOG #25).
+
+| Check | Result |
+| --- | --- |
+| `make check` | exit 0 (31 pytest, 54 Vitest) |
+| `make e2e` | 20 passed |
+| `make audit`, `make replay-check` | OK, 0 Fearless violations |
+| Site | Demo plays a full Bo5; axe clean at 1440 and 390 px; no failed requests or console errors |
+| `make docs-screenshots` on real data | Refuses, as intended |
+
 ## Open issues
+
+- The Burn List still suggests champions for a player who has already picked this game.
+- Comfort loses to a role-meta baseline at predicting picks (51.5% against 55.9% in the top 3); a
+  blend reaches 57.4% and isn't built.
 
 - Pool Pressure and the Burn List use each team's *current* roster (latest game), also when
   replaying an older series.
@@ -196,5 +216,5 @@ all 45 teams), and `.env.example` entries for `BURN_APP_DB` and `BASE_URL`.
 ## Next action
 
 Team: build one user-facing change in WebStorm/PyCharm with Junie and record it in TOOLS.md
-(P0-1), make the repo public after `make guard` (P0-2), record and upload the video from
+(P0-1), make the repo public after `make guard` and turn on Pages from `main` `/docs` (P0-2), record and upload the video from
 VIDEO_PLAN.md (P0-3), then fill in the TEAM sections of SUBMISSION.md and submit by Jan 11.

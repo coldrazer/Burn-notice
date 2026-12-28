@@ -21,6 +21,7 @@ from burn import guard as guard_mod
 from burn import icons as icons_mod
 from burn import log as log_mod
 from burn import scout as scout_mod
+from burn import synth as synth_mod
 from burn.config import REPO_ROOT, ConfigError, Settings, load_settings
 from burn.extract import extract_series
 from burn.ingest import ingest as run_ingest
@@ -85,6 +86,27 @@ def ingest(
         typer.echo(f"  ! series {series_id}: {error}", err=True)
     if report.skipped_games:
         typer.echo(f"  ! {len(report.skipped_games)} games skipped (see burn doctor)", err=True)
+
+
+@app.command()
+def synth(
+    out: Annotated[Path, typer.Argument(help="Folder to write (lol/ and meta/ go inside)")],
+    series: Annotated[int, typer.Option(min=12, max=5000, help="Number of series")] = (
+        synth_mod.DEFAULT_SERIES
+    ),
+    seed: Annotated[int, typer.Option(help="Same seed and size, same season")] = (
+        synth_mod.DEFAULT_SEED
+    ),
+) -> None:
+    """Write a synthetic season (invented teams and results) to try the app without GRID data."""
+    if (out / "lol" / "series.csv").is_file() and not (out / synth_mod.MARKER).is_file():
+        typer.echo(f"error: {out} holds other match data; choose an empty folder.", err=True)
+        raise typer.Exit(2)
+    report = synth_mod.generate(out, series=series, seed=seed)
+    typer.echo(
+        f"Synthetic season in {report.root}: {report.series} series, {report.games} games, "
+        f"{report.draft_actions} draft actions (seed {seed})"
+    )
 
 
 @app.command()

@@ -6,6 +6,8 @@
 #   make check     lint, typecheck, test and build everything, then guard the data
 #   make demo      production build, served at http://127.0.0.1:3000
 #   make seed      three realistic scenarios against real opponents
+#   make try       the whole app on synthetic data (no GRID data needed)
+#   make bench     benchmarks into docs/benchmarks.json
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -20,7 +22,7 @@ WEB := cd web &&
 
 .PHONY: help setup ingest icons doctor scout guard dev build demo check check-pipeline check-web coverage \
         check-db hooks seed replay-check audit verify e2e clean backup restore db-down screenshots \
-        drift-check migrate-check schema-check build-scan
+        drift-check migrate-check schema-check build-scan synth try bench docs-screenshots backtest site
 
 help:
 	@grep -E '^#   make' Makefile | sed 's/^#   //'
@@ -60,6 +62,17 @@ build:
 demo: build ## Production build, seeded if empty, at http://127.0.0.1:3000 (Ctrl+C stops it cleanly)
 	$(WEB) npm run demo-prep
 	$(WEB) exec npm run start
+
+# Synthetic data lives apart from the real database, so trying it never touches your scenarios.
+DEMO_DIR := $(CURDIR)/.data/demo
+DEMO_ENV := STL_DATA_DIR=$(DEMO_DIR)/source BURN_DATA_DIR=$(DEMO_DIR) OUR_TEAM_ID=900001
+
+synth: ## Generate a synthetic season and build its database in .data/demo
+	$(PY) burn synth "$(DEMO_DIR)/source"
+	cd pipeline && $(DEMO_ENV) uv run burn ingest
+
+try: synth ## The whole app on synthetic data at http://127.0.0.1:3000 (no GRID data needed)
+	$(MAKE) demo $(DEMO_ENV)
 
 backup: ## Copy app.sqlite (saved scenarios) to .data/backups/
 	$(WEB) npm run backup
@@ -118,6 +131,19 @@ e2e: build
 
 screenshots: ## Capture main screens into .data/screenshots (git-ignored) from a server on :3000
 	$(WEB) npx tsx scripts/screenshots.ts
+
+docs-screenshots: ## Public screenshots into docs/assets (server from `make try` on :3000; synthetic data only)
+	$(WEB) $(DEMO_ENV) npx tsx scripts/docs-screenshots.ts
+
+backtest: ## Does the comfort model know what players pick? (hit rates against simple baselines)
+	$(WEB) npx tsx scripts/backtest.ts --json ../docs/backtest.json
+
+bench: build synth ## Speed benchmarks into docs/benchmarks.json (synthetic, plus GRID data if ingested)
+	$(WEB) $(DEMO_ENV) npx tsx scripts/bench.ts --label synthetic
+	@if [ -f "$(BURN_DATA_DIR)/grid.sqlite" ]; then cd web && npx tsx scripts/bench.ts --label grid; else echo "no GRID database: synthetic only"; fi
+
+site: synth ## Rebuild charts, BENCHMARKS.md, benchmark tables and the site demo from measured data
+	$(WEB) $(DEMO_ENV) npx tsx scripts/build-site.ts
 
 coverage: ## Coverage reports: pipeline (branch) and web domain + store (domain gate: 80% branches)
 	$(PY) pytest --cov=burn --cov-branch --cov-report=term --cov-fail-under=80

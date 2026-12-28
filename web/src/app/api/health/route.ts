@@ -16,7 +16,7 @@ export async function GET(): Promise<Response> {
     const ageHours = (Date.now() - Date.parse(info.built_at ?? "")) / 3_600_000;
     return json({
       ok: true,
-      grid: { builtAt: info.built_at, dataAsOf: info.data_as_of, sourceCommit: info.source_commit, ageHours, counts },
+      grid: { builtAt: info.built_at, dataAsOf: info.data_as_of, sourceCommit: info.source_commit, synthetic: info.synthetic === "1", ageHours, counts },
       scenarios: countScenarios(),
     });
   } catch (error) {

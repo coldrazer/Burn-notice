@@ -1,20 +1,19 @@
 /**
- * make seed: three realistic scenarios against real opponents, built from grid.sqlite.
+ * make seed: three realistic scenarios against opponents in the data, built from grid.sqlite.
  * Re-running replaces the previous seeds (names start with "Seed ·"); nothing else is touched.
  *
- *   1. Replay of Cloud9 Kia's longest 2026 series (a full Bo5).
- *   2. Replay of Cloud9 Kia's most recent multi-game series.
+ *   1. Replay of our team's longest 2026 series (a full Bo5).
+ *   2. Replay of our team's most recent multi-game series.
  *   3. A fresh Bo5 vs the most frequent 2026 opponent, game 1 drafted 10 steps: bans from
  *      each side's real tendencies, picks from the Burn List and the opponent's comfort.
  */
 
-import { currentGame, expectedGamesAfterNext, lockAction, nextStep } from "../src/domain/fearless";
-import { summarize } from "../src/domain/scout";
-import { buildPools, burnList } from "../src/domain/scoring";
-import { gridDb, knownChampions } from "../src/server/db";
+import { currentGame } from "../src/domain/fearless";
+import { gridDb } from "../src/server/db";
 import { env } from "../src/server/env";
-import { buildInfo, currentRoster, playerGameRows, replaySeries, scoutData, team } from "../src/server/gridQueries";
-import { createFromRecorded, createScenario, deleteScenario, getScenario, listScenarios, lockChampion } from "../src/server/scenarios";
+import { replaySeries, team } from "../src/server/gridQueries";
+import { createFromRecorded, createScenario, deleteScenario, getScenario, listScenarios } from "../src/server/scenarios";
+import { autoDraft } from "./lib/autodraft";
 
 const PREFIX = "Seed · ";
 const grid = gridDb();
@@ -76,40 +75,7 @@ let view = createScenario({
   ourSide: "blue",
   firstPick: "us",
 });
-const asOf = buildInfo(grid).data_as_of ?? "";
-const ours = currentRoster(grid, us);
-const theirs = currentRoster(grid, opp);
-const pools = buildPools(playerGameRows(grid, [...ours, ...theirs].map((p) => p.playerId)), asOf);
-const sub = (r: typeof ours) => new Map(r.map((p) => [p.playerId, pools.get(p.playerId) ?? []]));
-const oppScout = scoutData(grid, opp);
-const theirBans = summarize(oppScout.games, oppScout.actions).bansBy.map((b) => b.championId);
-const theirComfort = [...sub(theirs).values()].flat().sort((a, b) => b.comfort - a.comfort).map((e) => e.championId);
-const known = knownChampions();
-
-for (let i = 0; i < 10; i += 1) {
-  const game = currentGame(view.series);
-  const step = nextStep(game);
-  if (!step) break;
-  const free = (c: string) => {
-    try {
-      lockAction(view.series, c, known);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  let choice: string | undefined;
-  if (step.team === "them" && step.kind === "ban") choice = theirBans.find(free);
-  if (step.team === "us" && step.kind === "ban") choice = theirComfort.find(free);
-  if (step.team === "them" && step.kind === "pick") choice = theirComfort.find(free);
-  if (step.team === "us" && step.kind === "pick") {
-    const avail = new Set([...known].filter(free));
-    choice = burnList({ ourPools: sub(ours), theirPools: sub(theirs), available: avail, futureGames: expectedGamesAfterNext(5, 0, 0), limit: 1 })[0]?.championId;
-  }
-  choice ??= [...known].find(free);
-  if (!choice) break;
-  view = lockChampion(view.meta.id, { gameNumber: game.gameNumber, seq: step.seq, championId: choice }, known);
-}
+view = autoDraft(view, 10);
 made.push(`${view.meta.name}: game 1 at step ${currentGame(view.series).actions.length + 1} of 20`);
 
 for (const line of made) console.log(`seeded ${line}`);

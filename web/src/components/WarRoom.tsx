@@ -487,16 +487,16 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
                     <th scope="col" className="py-1 text-left font-normal">
                       Champion
                     </th>
-                    <th scope="col" className="text-right font-normal" title="Our best player's comfort">
+                    <th scope="col" className="text-right font-normal" title="Our most comfortable player's comfort, for this game">
                       Now
                     </th>
-                    <th scope="col" className="text-right font-normal" title="Opponent comfort × games left">
+                    <th scope="col" className="pl-2 text-right font-normal" title="How much this pick shrinks their usable pools for the games expected to follow">
                       Denies
                     </th>
-                    <th scope="col" className="text-right font-normal" title="Our comfort × games left">
+                    <th scope="col" className="pl-2 text-right font-normal" title="How much this pick shrinks our usable pools for the games expected to follow">
                       Costs
                     </th>
-                    <th scope="col" className="text-right font-normal">
+                    <th scope="col" className="pl-3 text-right font-normal">
                       Burn
                     </th>
                   </tr>
@@ -526,9 +526,9 @@ export function WarRoom({ bundle }: { bundle: WarRoomBundle }) {
                           </div>
                         </td>
                         <td className="text-right">{r.now.toFixed(1)}</td>
-                        <td className="text-right text-positive">{r.denies.toFixed(1)}</td>
-                        <td className="text-right text-negative">{r.costs.toFixed(1)}</td>
-                        <td className="text-right font-semibold">{r.score.toFixed(1)}</td>
+                        <td className="pl-2 text-right text-positive">{r.denies.toFixed(1)}</td>
+                        <td className="pl-2 text-right text-negative">{r.costs.toFixed(1)}</td>
+                        <td className="pl-3 text-right font-semibold">{r.score.toFixed(1)}</td>
                       </tr>
                     );
                   })}

@@ -66,7 +66,16 @@ burns the most of what the opponent needs in the games still to come?**
 | `make audit` | Scout numbers and the Burn List top row (whole pools in plain SQL, pool loss and expected games recomputed separately) match the app |
 | `make verify SERIES=…` | One raw feed re-read from scratch matches the database game by game |
 | `make doctor` | Draft order, gaps and Fearless checks on the built database |
+| `make backtest` | How often the comfort ranking contains what a player really picked, against simple baselines |
 | E2E replay test | Loading a real Bo5 onto the board reproduces all 100 recorded picks and bans |
+
+### What the backtest says
+
+Over 14,540 player-games, ranked with earlier series only, a player's real pick was among the top
+three comfort champions 51.5% of the time. Counting the player's games gets 47.4%, so recency and
+win rate help. But ranking by what everyone in the role has picked in the last 90 days gets
+55.9%, and an untuned blend of the two gets 57.4%. Comfort on its own underrates the meta, and
+adding it is the next change we'd make. Tables: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## How it solves the category's problem
 
@@ -80,5 +89,6 @@ burns the most of what the opponent needs in the games still to come?**
 ## Limits we know about
 
 - The Burn List uses each team's current roster, also when replaying an older series.
+- The Burn List can still suggest a champion for a player whose role is already filled this game.
 - Comfort is built from pro games in the data only; scrims and solo queue aren't in it.
 - Think time per pick isn't recorded in the data, so it isn't analysed.

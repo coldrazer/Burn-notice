@@ -34,7 +34,7 @@ async function ReplayList({ searchParams }: { searchParams: Search }) {
     <div className="space-y-4">
       <header className="flex flex-wrap items-end gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Replay a real series</h1>
+          <h1 className="text-xl font-semibold">Replay a recorded series</h1>
           <p className="text-sm text-muted">Load any recorded draft onto the board, then step back with Undo to explore alternatives.</p>
         </div>
         <form method="get" className="ml-auto flex items-end gap-2 text-sm">

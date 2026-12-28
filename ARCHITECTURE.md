@@ -113,6 +113,21 @@ comfort units for the same games, so they compare directly. (Until Dec 5, Denies
 opponents' total comfort × the maximum games left, which let it swamp Now early in long
 series: see FULL_AUDIT.md F1.)
 
+## Synthetic data and the public pages
+
+`burn synth` writes an invented season in the GRID repo's file layout, with a `SYNTHETIC` marker.
+Ingest copies the marker into `build_info.synthetic`, the app shows a notice on every page, and
+`/api/health` reports it. `make try` keeps all of it in `.data/demo`.
+
+Nothing on the public pages comes from GRID data except aggregate counts and timings:
+
+- `make docs-screenshots` refuses to run unless the server's database is synthetic.
+- `make bench` and `make backtest` write only timings, counts and hit rates to `docs/*.json`.
+- `make site` turns those files into `BENCHMARKS.md`, the charts and the tables in the README and
+  `docs/index.html`, and bundles the playable demo from `web/src/domain` with synthetic pools.
+
+The GitHub Pages site is the static `docs/` folder. It loads nothing from other hosts.
+
 ## Observability
 
 - **Web**: one JSON object per line on stdout/stderr (`ts`, `level`, `msg`, fields). Every

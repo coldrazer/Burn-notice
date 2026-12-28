@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burn Notice: a Fearless draft war room for League of Legends coaches</title>
+<meta name="description" content="Plan a whole best-of-five under Fearless rules. Burn Notice ranks each pick by what it wins now and what it takes from the opponent later. Local, offline, open source.">
+<meta name="theme-color" content="#050508">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Burn Notice">
+<meta property="og:description" content="Fearless draft war room for League of Legends coaches">
+<meta property="og:url" content="https://coldrazer.github.io/Burn-notice/">
+<meta property="og:image" content="https://coldrazer.github.io/Burn-notice/assets/social-preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <img class="hero-art" src="assets/hero.jpg" width="2560" height="1280" alt="" fetchpriority="high">
+  <nav class="wrap" aria-label="Main">
+    <a class="wordmark" href="#main">Burn Notice</a>
+    <ul>
+      <li><a href="#try">Try it</a></li>
+      <li><a href="#screens">Screens</a></li>
+      <li><a href="#benchmarks">Benchmarks</a></li>
+      <li><a href="#run">Run it</a></li>
+      <li><a href="https://github.com/coldrazer/Burn-notice">GitHub</a></li>
+    </ul>
+  </nav>
+  <div class="wrap hero-text">
+    <h1>Draft the whole series, not just the next pick</h1>
+    <p>In Fearless draft, a champion picked once is gone for both teams until the series ends. Burn Notice is a war room for League of Legends coaches. It ranks every pick by what it wins now and what it takes from the opponent later.</p>
+    <p class="row"><a class="btn" href="#try">Draft a series</a> <a class="btn btn-quiet" href="https://github.com/coldrazer/Burn-notice">View the code</a></p>
+  </div>
+</header>
+
+<main id="main">
+
+<section id="try" class="wrap">
+  <h2>Drain their pools</h2>
+  <p class="lead">You coach Harbor Lanterns in a best of five. The bars show how much of each opponent's comfort is left. This runs the app's own scoring code on two invented teams, with bans left out to keep it short.</p>
+  <p id="demo-status" class="status" role="status"></p>
+  <div id="demo" class="demo"><noscript><p>The demo needs JavaScript. The screenshots below show the same panels.</p></noscript></div>
+  <dl class="terms">
+    <div><dt>Now</dt><dd>How comfortable our best player is on it, from games played, how recent they are, and win rate.</dd></div>
+    <div><dt>Denies</dt><dd>How much it shrinks their usable pool over the games still expected.</dd></div>
+    <div><dt>Costs</dt><dd>How much it shrinks ours. We can't pick it again either.</dd></div>
+    <div><dt>Burn</dt><dd>Now + Denies − Costs.</dd></div>
+  </dl>
+</section>
+
+<section id="screens" class="wrap">
+  <h2>The war room</h2>
+  <p class="lead">One board for the series: the real 20-step draft order, Fearless locks carried from game to game, and a Burn List that re-ranks after every pick.</p>
+  <figure class="full">
+    <a href="assets/screenshots/war-room.png"><img src="assets/screenshots/war-room.png" width="3040" height="2280" alt="The War Room in game 3 of a best of five: both teams' bans and picks on top, a champion grid with 20 struck-through Fearless locks below, and the Burn List and Pool Pressure panels on the right."></a>
+    <figcaption>Game 3 at 1–1, tenth step. Twenty champions are already locked.</figcaption>
+  </figure>
+
+  <div class="pair">
+    <figure><img loading="lazy" src="assets/screenshots/burn-list.png" width="840" height="1588" alt="Burn List with columns Now, Denies, Costs and Burn. Kog'Maw leads with 11.1."></figure>
+    <div>
+      <h3>The best pick isn't always the most comfortable one</h3>
+      <p>Of the champions still open here, Milio is the one our roster plays best, at 19.4. It ranks eighth, because taking it now leaves us 9.5 worse off in later games. Kog'Maw is worth only 8.6 today, but it takes 2.5 from their bot laner and costs us nothing, so it goes first.</p>
+      <h3>See who runs out of champions</h3>
+      <p>Pool Pressure tracks how much of each opponent's top eight is still open for the games ahead.</p>
+      <img class="inset" loading="lazy" src="assets/screenshots/pool-pressure.png" width="840" height="720" alt="Pool Pressure: a bar for each of five players with the share of comfort left and the champions already gone.">
+    </div>
+  </div>
+
+  <div class="pair flip">
+    <div>
+      <h3>Habits, with the sample behind them</h3>
+      <p>What they ban, what they take with first pick, and how their bans change in games 3 to 5. Every rate shows its count, so five games never look like fifty.</p>
+    </div>
+    <figure><a href="assets/screenshots/scout.png"><img loading="lazy" src="assets/screenshots/scout.png" width="3040" height="2280" alt="Scouting page with tables of bans, late-series ban shifts and first picks, each with counts and percentages."></a></figure>
+  </div>
+
+  <div class="pair">
+    <figure class="paper"><a href="assets/screenshots/prep-sheet.png"><img loading="lazy" src="assets/screenshots/prep-sheet.png" width="1800" height="1720" alt="One-page printed prep sheet with tendencies, the series so far, the Burn List and the opponent's remaining comfort."></a></figure>
+    <div>
+      <h3>One page to take on stage</h3>
+      <p>The prep sheet prints on a single page: their habits, the series so far, the Burn List and what each opponent has left.</p>
+      <h3>Hands on the keyboard</h3>
+      <p>Search with <kbd>⌘K</kbd> or <kbd>Ctrl K</kbd>, lock with <kbd>Enter</kbd>, undo with <kbd>Backspace</kbd>, and switch games with <kbd>1</kbd> to <kbd>5</kbd>.</p>
+    </div>
+  </div>
+  <p class="note">Every screenshot uses synthetic data. The teams, players and results are invented.</p>
+</section>
+
+<section id="benchmarks" class="wrap">
+  <h2>Fast enough to draft live</h2>
+  <p class="lead">Measured on a two-core cloud machine with the production build and a real browser. <a href="https://github.com/coldrazer/Burn-notice/blob/main/BENCHMARKS.md">All the numbers and how they were taken</a>.</p>
+  <div class="chart-box" tabindex="0" role="region" aria-label="Chart: what a coach waits for"><img class="chart" loading="lazy" src="assets/charts/wait.svg" width="880" height="356" alt="Bar chart of median waits: saving a pick, updating the board, and loading the War Room."></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Benchmark table">
+  <!-- bench:start (generated by `make site`) -->
+<table>
+<thead><tr><th scope="col">Median / 95th percentile</th><th scope="col">GRID pro data</th><th scope="col">Synthetic season</th></tr></thead>
+<tbody>
+<tr><th scope="row">Data</th><td>745 series, 1,740 games</td><td>240 series, 733 games</td></tr>
+<tr><th scope="row">Full ingest, nothing cached</th><td><strong>12.8 s</strong> for 13.1 GB of JSON</td><td>1.2 s</td></tr>
+<tr><th scope="row">Enter key to updated board</th><td><strong>24 ms / 35 ms</strong></td><td>15 ms / 22 ms</td></tr>
+<tr><th scope="row">Pick checked and saved</th><td>3.8 ms / 6.6 ms</td><td>3.6 ms / 6.4 ms</td></tr>
+<tr><th scope="row">War Room ready to draft, cold browser</th><td>730 ms / 902 ms</td><td>482 ms / 517 ms</td></tr>
+<tr><th scope="row">One Burn List ranking</th><td>0.19 ms / 0.37 ms</td><td>0.14 ms / 0.27 ms</td></tr>
+<tr><th scope="row">Replay every series through the rules engine</th><td>1,716 games in 71 ms, <strong>0 Fearless violations</strong></td><td>733 games in 45 ms, 0 violations</td></tr>
+<tr><th scope="row">50 clients race to lock one step</th><td>1 got it, 49 refused</td><td>1 got it, 49 refused</td></tr>
+</tbody>
+</table>
+<!-- bench:end -->
+  </div>
+
+  <h3>What the comfort score gets right, and where it stops</h3>
+  <div class="pair text-first">
+    <p>We ranked each player's champions using only earlier games, then checked what they really picked next. Comfort beats counting a player's games. It loses to a simpler signal: what everyone in that role is playing. Adding the two together does best, so that's the next change to the model.</p>
+    <div class="chart-box" tabindex="0" role="region" aria-label="Chart: top-3 hit rates"><img class="chart" loading="lazy" src="assets/charts/backtest.svg" width="880" height="356" alt="Bar chart of top-3 hit rates for five ranking methods. Comfort is third, behind role meta and a blend of both."></div>
+  </div>
+</section>
+
+<section id="data" class="wrap">
+  <h2>Two sets of data</h2>
+  <div class="split">
+    <div>
+      <h3>Pro matches from GRID</h3>
+      <p>Drafts and rosters from LCK, LEC, LTA and LCS series in 2025 and 2026, provided to participants of the Cloud9 x JetBrains hackathon. The license doesn't allow republishing it, so it never enters the repository, and a pre-commit check enforces that.</p>
+    </div>
+    <div>
+      <h3>A synthetic season</h3>
+      <p>Ten invented teams, 240 series and 733 games in the same file format, generated by one command. It follows the same draft order and Fearless rules, so anyone can run the app and repeat the benchmarks.</p>
+    </div>
+  </div>
+</section>
+
+<section id="run" class="wrap">
+  <h2>Run it on your laptop</h2>
+  <p class="lead">You need git, <a href="https://docs.astral.sh/uv/">uv</a> and Node.js 22. Nothing leaves your machine.</p>
+<pre tabindex="0"><code>git clone https://github.com/coldrazer/Burn-notice.git burn-notice
+cd burn-notice
+make setup
+make try</code></pre>
+  <p><code>make try</code> generates the synthetic season, builds the app and prints a link to the War Room. Hackathon participants can point it at the GRID data instead: <a href="https://github.com/coldrazer/Burn-notice#with-the-grid-data">instructions in the README</a>.</p>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>Code under the MIT license. Built for the <a href="https://cloud9.devpost.com/">Cloud9 x JetBrains Sky's the Limit hackathon</a>. The banner art was made with an AI image generator.</p>
+  <p>Burn Notice isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and League of Legends are trademarks or registered trademarks of Riot Games, Inc.</p>
+</footer>
+<script src="assets/demo.js" defer></script>
+</body>
+</html>

@@ -90,4 +90,7 @@ git clone https://github.com/coldrazer/Burn-notice.git burn-notice && cd burn-no
 make setup && make ingest && make demo     # needs git, uv, Node 22
 ```
 
+To try it without the GRID data, run `make setup && make try` instead: it generates an invented
+season. The website has a playable demo: https://coldrazer.github.io/Burn-notice/
+
 Open the link `make demo` prints (http://127.0.0.1:3000/war-room/…). No login.
